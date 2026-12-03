@@ -6020,6 +6020,7 @@ function fecharMapaDelivery(){document.getElementById('deliveryMapaModal').style
 function resumoGeograficoDelivery(){
   const vendas=vendasDeliveryDoPeriodo();
   const grupos=new Map();
+  const nomesBairros=new Map(opcoesBairrosDelivery().map(b=>[normalizarCabecalhoDelivery(b),b]));
   const pendentes=new Map();
   let localizadas=0,aproximadas=0;
   vendas.forEach(v=>{
@@ -6030,7 +6031,7 @@ function resumoGeograficoDelivery(){
     if(!bairroInformado)return;
     localizadas++;
     if(loc?.precisao!=='exata')aproximadas++;
-    const bairro=bairroInformado;
+    const bairro=nomesBairros.get(normalizarCabecalhoDelivery(bairroInformado))||nomeBairroDelivery(bairroInformado);
     const grupo=grupos.get(bairro)||{bairro,pedidos:0,total:0,clientes:new Set(),latitudes:[],longitudes:[]};
     grupo.pedidos++;grupo.total+=Number(v.valor_venda)||0;
     const cliente=chaveClienteDelivery(v);if(cliente)grupo.clientes.add(cliente);
@@ -6109,13 +6110,53 @@ function bairrosConhecidosDelivery(){
   }
   return mapa;
 }
+function nomeBairroDelivery(nome){
+  return String(nome||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR').split(' ').map((v,i)=>i&&['de','da','do','das','dos','e'].includes(v)?v:v.charAt(0).toLocaleUpperCase('pt-BR')+v.slice(1)).join(' ');
+}
 function opcoesBairrosDelivery(atual=''){
   const bairros=new Map();
-  for(const loc of deliveryLocalizacoes.values())if(loc.bairro){const b=String(loc.bairro).trim();bairros.set(b.toLocaleLowerCase('pt-BR'),b);}
-  for(const nome of bairrosHistoricosDelivery){const b=String(nome).trim();if(b)bairros.set(b.toLocaleLowerCase('pt-BR'),b);}
-  for(const venda of vendasDeliveryDoPeriodo())if(venda.bairro){const b=String(venda.bairro).trim();bairros.set(b.toLocaleLowerCase('pt-BR'),b);}
-  if(atual)bairros.set(atual.toLocaleLowerCase('pt-BR'),atual);
+  const incluir=nome=>{const b=nomeBairroDelivery(nome),k=normalizarCabecalhoDelivery(b);if(!k)return;const antigo=bairros.get(k);if(!antigo||b.normalize('NFD').length>antigo.normalize('NFD').length)bairros.set(k,b);};
+  for(const loc of deliveryLocalizacoes.values())incluir(loc.bairro);
+  for(const nome of bairrosHistoricosDelivery)incluir(nome);
+  for(const venda of vendasDeliveryDoPeriodo())incluir(venda.bairro);
+  incluir(atual);
   return [...bairros.values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+}
+function agruparRuasExcelDelivery(vendas,locs){
+  const grupos=new Map();
+  for(const v of vendas){const endereco=String(v.endereco||'').trim(),chave=enderecoChaveDelivery(endereco);if(!chave)continue;
+    // Remove apenas número final explícito, preservando nomes como Rua 7 de Setembro.
+    const rua=endereco.replace(/[,;]\s*(?:n[º°o.]?\s*)?\d+[a-z]?\s*$/i,'').replace(/\s+n[º°.]\s*\d+[a-z]?\s*$/i,'').trim();
+    const k=normalizarCabecalhoDelivery(rua);if(!k)continue;
+    if(!grupos.has(k))grupos.set(k,{rua,registros:new Map(),bairros:new Map()});const g=grupos.get(k),loc=locs.get(chave),bairro=String(loc?.bairro||v.bairro||'').trim();
+    if(!g.registros.has(chave))g.registros.set(chave,{chave,endereco,loc,bairros:new Set()});
+    if(bairro){const bk=normalizarCabecalhoDelivery(bairro);g.registros.get(chave).bairros.add(bk);g.bairros.set(bk,nomeBairroDelivery(bairro));}
+  }return grupos;
+}
+async function dadosRuasExcelDelivery(loja){
+  const [v,l]=await Promise.all([buscarTodasLinhas((f,t)=>sb.from('vendas_delivery').select('endereco,bairro').eq('loja',loja).order('id').range(f,t)),buscarTodasLinhas((f,t)=>sb.from('delivery_localizacoes').select('*').eq('loja',loja).order('id').range(f,t))]);
+  if(v.error||l.error)throw v.error||l.error;
+  return agruparRuasExcelDelivery(v.data||[],new Map((l.data||[]).map(x=>[x.endereco_chave,x])));
+}
+async function exportarRuasExcelDelivery(){
+  const loja=lojaAtual,cidade=DELIVERY_CIDADES[loja];if(!cidade)return;
+  const btn=document.getElementById('deliveryExportarRuas');btn.disabled=true;
+  try{const grupos=await dadosRuasExcelDelivery(loja),pendentes=document.getElementById('deliveryExportarTipo').value==='pendentes';
+    const linhas=[...grupos.values()].filter(g=>!pendentes||[...g.registros.values()].some(r=>!r.bairros.size)||g.bairros.size>1).sort((a,b)=>a.rua.localeCompare(b.rua,'pt-BR')).map(g=>({Rua:g.rua,Cidade:cidade.nome,Bairro:g.bairros.size===1?[...g.bairros.values()][0]:'',Situação:g.bairros.size>1?'Ambíguo':[...g.registros.values()].some(r=>!r.bairros.size)?'Pendente':'Identificado'}));
+    if(!linhas.length){alert('Nenhuma rua para exportar.');return;}const ws=XLSX.utils.json_to_sheet(linhas);ws['!cols']=[{wch:48},{wch:20},{wch:30},{wch:18}];ws['!autofilter']={ref:ws['!ref']};const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Ruas');XLSX.writeFile(wb,'ruas-'+cidade.nome+'-'+(pendentes?'pendentes':'todas')+'.xlsx');
+  }catch(e){alert('Erro ao exportar: '+(e.message||e));}finally{btn.disabled=false;}
+}
+async function importarRuasExcelDelivery(input){
+  const arquivo=input.files?.[0];input.value='';if(!arquivo)return;const loja=lojaAtual,cidade=DELIVERY_CIDADES[loja];if(!cidade)return;
+  const btn=document.getElementById('deliveryImportarRuas');btn.disabled=true;let gravados=0;
+  try{const wb=XLSX.read(await arquivo.arrayBuffer(),{type:'array'}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});const grupos=await dadosRuasExcelDelivery(loja),propostas=new Map();let ignorados=0;
+    for(const row of rows){const campos=Object.fromEntries(Object.entries(row).map(([k,v])=>[normalizarCabecalhoDelivery(k),String(v).trim()]));if(!campos.BAIRRO){ignorados++;continue;}if(normalizarCabecalhoDelivery(campos.CIDADE)!==normalizarCabecalhoDelivery(cidade.nome))throw new Error('A planilha contém cidade diferente da loja selecionada. Nenhum registro foi alterado.');const k=normalizarCabecalhoDelivery(campos.RUA);if(!propostas.has(k))propostas.set(k,new Map());propostas.get(k).set(normalizarCabecalhoDelivery(campos.BAIRRO),nomeBairroDelivery(campos.BAIRRO));}
+    const payload=[];for(const [k,bs] of propostas){const g=grupos.get(k);if(!g||bs.size!==1||g.bairros.size>1){ignorados++;continue;}const [bk,bairro]=[...bs][0];if(g.bairros.size&&!g.bairros.has(bk)){ignorados++;continue;}for(const r of g.registros.values()){if(r.bairros.size)continue;payload.push({loja,endereco_chave:r.chave,endereco_original:r.endereco,cidade:cidade.nome,bairro,latitude:r.loc?.latitude??null,longitude:r.loc?.longitude??null,precisao:'bairro_manual',status:'localizado',fonte:'Importação Excel',updated_at:new Date().toISOString()});}}
+    if(!payload.length){alert('Nenhum endereço pendente compatível. Linhas ignoradas: '+ignorados);return;}
+    if(lojaAtual!==loja||!confirm('Importar bairros para '+payload.length+' endereço(s) de '+cidade.nome+'? Bairros existentes serão preservados. Linhas ignoradas: '+ignorados))return;
+    for(let i=0;i<payload.length;i+=100){if(lojaAtual!==loja)throw new Error('Loja alterada durante a importação.');const lote=payload.slice(i,i+100);for(const item of lote){const {data,error}=await sb.from('delivery_localizacoes').select('bairro').eq('loja',loja).eq('endereco_chave',item.endereco_chave).maybeSingle();if(error)throw error;if(data?.bairro)continue;const res=data?await sb.from('delivery_localizacoes').update(item).eq('loja',loja).eq('endereco_chave',item.endereco_chave).or('bairro.is.null,bairro.eq.').select('id'):await sb.from('delivery_localizacoes').upsert(item,{onConflict:'loja,endereco_chave',ignoreDuplicates:true}).select('id');if(res.error)throw res.error;gravados+=(res.data||[]).length;}}
+    if(lojaAtual===loja){await carregarLocalizacoesDelivery();renderMapaDelivery();}alert(gravados+' endereço(s) atualizado(s). Linhas ignoradas: '+ignorados+'. A importação não cria coordenadas geográficas.');
+  }catch(e){alert('Importação interrompida: '+(e.message||e)+' — '+gravados+' endereço(s) já gravado(s).');}finally{btn.disabled=false;}
 }
 function selecionarBairroManualDelivery(indice){
   const sel=document.getElementById('deliveryBairroLista'+indice),input=document.getElementById('deliveryBairroManual'+indice);

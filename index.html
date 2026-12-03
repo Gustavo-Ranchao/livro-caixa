@@ -3579,7 +3579,15 @@
     <button class="modal-close" onclick="fecharMapaDelivery()">✕</button>
     <div class="panel-head" style="padding-right:36px;">
       <div><h2 id="deliveryMapaTitulo">Mapa de entregas</h2><p class="modal-sub" id="deliveryMapaPeriodo" style="margin:4px 0 0;">—</p></div>
-      <div class="filters"><button class="filter-btn" id="deliveryLocalizarBtn" onclick="localizarEnderecosDelivery()">📍 Identificar bairros automaticamente</button></div>
+      <button type="button" class="filter-btn" id="deliveryLocalizarBtn" onclick="localizarEnderecosDelivery()">📍 Identificar bairros automaticamente</button>
+    </div>
+    <div id="deliveryExcelToolbar" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;margin:12px 0;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;">
+      <strong style="font-size:13px;color:#17233c;">Ruas e bairros · Excel</strong>
+      <select id="deliveryExportarTipo" aria-label="Ruas para exportar" style="width:auto;min-width:150px;"><option value="todas">Todas as ruas</option><option value="pendentes">Ruas pendentes</option></select>
+      <button type="button" class="filter-btn" id="deliveryExportarRuas" style="background:#166534;color:white;padding:9px 14px;font-weight:600;" onclick="exportarRuasExcelDelivery()">Exportar ruas em Excel</button>
+      <button type="button" class="filter-btn" id="deliveryImportarRuas" style="background:#1e40af;color:white;padding:9px 14px;font-weight:600;" onclick="document.getElementById('deliveryArquivoRuas').click()">Importar bairros do Excel</button>
+      <input type="file" id="deliveryArquivoRuas" accept=".xlsx,.xls" style="display:none" onchange="importarRuasExcelDelivery(this)">
+      <span style="font-size:11px;color:#475569;">Todo o histórico da loja selecionada · v1.2.74</span>
     </div>
     <div class="delivery-mapa-resumo">
       <div><span>Bairros atendidos</span><strong id="deliveryMapaBairros">0</strong></div>
