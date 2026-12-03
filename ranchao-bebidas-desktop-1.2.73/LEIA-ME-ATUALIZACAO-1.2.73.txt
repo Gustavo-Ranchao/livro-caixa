@@ -1,0 +1,3 @@
+Versão 1.2.73 — Mapa de Entregas
+Envie os arquivos extraídos ao GitHub mantendo a estrutura existente e use o fluxo habitual de publicação. Não execute SQL.
+Exportação usa todo o histórico da loja. Preencha Bairro sem alterar Rua ou Cidade. Importação preserva bairros existentes, ignora ambiguidades e não gera coordenadas. Teste no Windows antes de publicar.
