@@ -5997,10 +5997,13 @@ function coordenadaValidaDelivery(valor){return valor!==null&&valor!==undefined&
 async function carregarLocalizacoesDelivery(){
   const {data,error}=await buscarTodasLinhas((from,to)=>sb.from('delivery_localizacoes').select('*').eq('loja',lojaAtual).range(from,to));
   if(error){
-    if(String(error.message||'').toLowerCase().includes('delivery_localizacoes')) throw new Error('Execute o SQL ATUALIZACAO_MAPA_DELIVERY_1.2.71.sql no Supabase.');
+    if(String(error.message||'').toLowerCase().includes('delivery_localizacoes')) throw new Error('Não foi possível acessar a tabela de localizações do delivery. Verifique a conexão e a estrutura existente no Supabase.');
     throw error;
   }
   deliveryLocalizacoes=new Map((data||[]).map(item=>[item.endereco_chave,item]));
+  bairrosHistoricosDelivery=[];
+  const historico=await buscarTodasLinhas((from,to)=>sb.from('vendas_delivery').select('bairro').eq('loja',lojaAtual).not('bairro','is',null).order('id').range(from,to));
+  if(!historico.error)bairrosHistoricosDelivery=(historico.data||[]).map(v=>v.bairro).filter(Boolean);
 }
 
 async function abrirMapaDelivery(){
@@ -6049,7 +6052,7 @@ function renderMapaDelivery(){
   const lista=document.getElementById('deliveryBairrosLista');
   lista.innerHTML=resumo.bairros.length?resumo.bairros.map((b,i)=>`<div class="delivery-bairro-item"><strong>${i+1}º ${escapeHtml(b.bairro)}</strong><div class="delivery-bairro-meta"><span>${b.pedidos} entrega(s)</span><span>${b.clientesTotal} cliente(s)</span><span>${brl(b.total)}</span></div></div>`).join(''):'<div class="empty">Localize ou revise os endereços para formar o ranking.</div>';
   const revisao=document.getElementById('deliveryRevisaoLista');
-  revisao.innerHTML=resumo.pendentes.slice(0,100).map((p,i)=>`<div class="delivery-revisao-linha"><span>${escapeHtml(p.endereco)}</span><input id="deliveryBairroManual${i}" value="${escapeHtml(p.localizacao?.bairro||p.bairroInformado||'')}" placeholder="Informe o bairro"><button class="filter-btn" onclick="salvarBairroManualDelivery(${i})">Salvar</button></div>`).join('');
+  revisao.innerHTML=resumo.pendentes.slice(0,100).map((p,i)=>`<div class="delivery-revisao-linha"><span>${escapeHtml(p.endereco)}</span><select id="deliveryBairroLista${i}" onchange="selecionarBairroManualDelivery(${i})"><option value="">Selecionar bairro…</option>${opcoesBairrosDelivery(p.localizacao?.bairro||p.bairroInformado||'').map(b=>`<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('')}</select><input id="deliveryBairroManual${i}" value="${escapeHtml(p.localizacao?.bairro||p.bairroInformado||'')}" placeholder="Ou cadastrar novo bairro"><button class="filter-btn" onclick="salvarBairroManualDelivery(${i})">Salvar</button></div>`).join('');
   document.getElementById('deliveryRevisaoEmpty').style.display=resumo.pendentes.length?'none':'block';
   desenharMapaDelivery();
 }
@@ -6076,9 +6079,9 @@ function zoomMapaDelivery(delta){deliveryMapaZoom=Math.max(11,Math.min(16,delive
 
 async function consultarLocalizacaoDelivery(consulta){
   if(window.ranchaoDesktop?.geocodificarEndereco)return window.ranchaoDesktop.geocodificarEndereco(consulta);
-  const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&countrycodes=br&accept-language=pt-BR&q='+encodeURIComponent(consulta);
+  const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=br&accept-language=pt-BR&q='+encodeURIComponent(consulta);
   const resposta=await fetch(url,{headers:{Accept:'application/json'}});if(!resposta.ok)return {ok:false,erro:'Serviço de localização indisponível.'};
-  const lista=await resposta.json();return {ok:true,resultado:Array.isArray(lista)&&lista.length?lista[0]:null};
+  const lista=await resposta.json();return {ok:true,resultados:Array.isArray(lista)?lista:[]};
 }
 
 function bairroResultadoDelivery(resultado){
@@ -6091,36 +6094,111 @@ async function salvarLocalizacaoDelivery(registro){
   if(error)throw error;deliveryLocalizacoes.set(data.endereco_chave,data);return data;
 }
 
+function normalizarRuaDelivery(endereco){
+  return String(endereco||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+    .replace(/\b(rua|r\.|avenida|av\.|travessa|tv\.)\s*/g,'')
+    .replace(/[,;#].*$/,'').replace(/\b(?:n(?:umero|º|°)?\.?\s*)?\d+[a-z]?\b/g,'')
+    .replace(/\s+/g,' ').trim();
+}
+function bairrosConhecidosDelivery(){
+  const mapa=new Map();
+  for(const loc of deliveryLocalizacoes.values()){
+    const bairro=String(loc.bairro||'').trim();if(!bairro)continue;
+    const rua=normalizarRuaDelivery(loc.endereco_original||loc.endereco_chave);if(!rua)continue;
+    if(!mapa.has(rua))mapa.set(rua,new Set());mapa.get(rua).add(bairro);
+  }
+  return mapa;
+}
+function opcoesBairrosDelivery(atual=''){
+  const bairros=new Map();
+  for(const loc of deliveryLocalizacoes.values())if(loc.bairro){const b=String(loc.bairro).trim();bairros.set(b.toLocaleLowerCase('pt-BR'),b);}
+  for(const nome of bairrosHistoricosDelivery){const b=String(nome).trim();if(b)bairros.set(b.toLocaleLowerCase('pt-BR'),b);}
+  for(const venda of vendasDeliveryDoPeriodo())if(venda.bairro){const b=String(venda.bairro).trim();bairros.set(b.toLocaleLowerCase('pt-BR'),b);}
+  if(atual)bairros.set(atual.toLocaleLowerCase('pt-BR'),atual);
+  return [...bairros.values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+}
+function selecionarBairroManualDelivery(indice){
+  const sel=document.getElementById('deliveryBairroLista'+indice),input=document.getElementById('deliveryBairroManual'+indice);
+  if(sel&&input&&sel.value)input.value=sel.value;
+}
+let ultimaBuscaExternaDelivery=0;
+let bairrosHistoricosDelivery=[];
+function chaveTentativaDelivery(loja,chave){return 'delivery-tentativa-v172:'+loja+':'+chave;}
+function tentativaDelivery(loja,chave){try{return localStorage.getItem(chaveTentativaDelivery(loja,chave));}catch{return null;}}
+function marcarTentativaDelivery(loja,chave){try{localStorage.setItem(chaveTentativaDelivery(loja,chave),'revisar');}catch{}}
+function validarResultadoDelivery(resultado,endereco,cidade){
+  const a=resultado?.address||{};
+  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const rua=normalizarRuaDelivery(endereco), via=normalizarRuaDelivery(a.road||a.pedestrian||a.residential||'');
+  const bairro=String(a.suburb||a.neighbourhood||a.quarter||'').trim();
+  const lat=Number(resultado?.lat),lon=Number(resultado?.lon);
+  if(!rua||rua!==via||!bairro||norm(a.country_code)!=='br'||norm(a.state)!=='minas gerais'||![a.city,a.town,a.village,a.municipality].some(v=>norm(v)===norm(cidade.nome))||!coordenadaValidaDelivery(resultado?.lat)||!coordenadaValidaDelivery(resultado?.lon)||Math.abs(lat-cidade.lat)>.15||Math.abs(lon-cidade.lon)>.15)return null;
+  return {bairro,lat,lon};
+}
 async function localizarEnderecosDelivery(){
   const resumo=resumoGeograficoDelivery();
-  const faltantes=resumo.pendentes.filter(p=>!coordenadaValidaDelivery(p.localizacao?.latitude)||!coordenadaValidaDelivery(p.localizacao?.longitude)).slice(0,20);
-  if(!faltantes.length){alert(resumo.pendentes.length?'Os endereços restantes precisam de revisão manual.':'Todos os endereços do período já foram analisados.');return;}
-  const btn=document.getElementById('deliveryLocalizarBtn');btn.disabled=true;abrirProgresso('Localizando ruas…');
-  const cidade=DELIVERY_CIDADES[lojaAtual]||DELIVERY_CIDADES.loja1;let encontrados=0;
+  const faltantes=resumo.pendentes.filter(item=>!String(item.localizacao?.bairro||item.bairroInformado||'').trim());
+  if(!faltantes.length){alert('Não há ruas sem bairro no período. Os endereços com bairro mas sem coordenadas podem continuar na revisão do mapa.');return;}
+  const btn=document.getElementById('deliveryLocalizarBtn');btn.disabled=true;
+  abrirProgresso('Identificando bairros…');
+  const cidade=DELIVERY_CIDADES[lojaAtual]||DELIVERY_CIDADES.loja1;
+  let identificados=0,duvidosos=0,externos=0,semResultado=0,erroExterno='';
   try{
+    const conhecidos=bairrosConhecidosDelivery();
+    const restantes=[];
+    const lojaConsulta=lojaAtual;
     for(let i=0;i<faltantes.length;i++){
-      const item=faltantes[i],consulta=`${enderecoConsultaDelivery(item.endereco)}, ${cidade.nome}, ${cidade.uf}, Brasil`;
-      const retorno=await consultarLocalizacaoDelivery(consulta);const r=retorno?.resultado||null;
-      if(r){const bairro=bairroResultadoDelivery(r)||item.bairroInformado||item.localizacao?.bairro||'',temNumero=/\d/.test(item.endereco||'');await salvarLocalizacaoDelivery({endereco_chave:item.chave,endereco_original:item.endereco,cidade:cidade.nome,bairro:bairro||null,latitude:Number(r.lat),longitude:Number(r.lon),precisao:temNumero?'exata':'aproximada',status:bairro?'localizado':'revisar',fonte:'OpenStreetMap'});if(bairro)encontrados++;}
-      else await salvarLocalizacaoDelivery({endereco_chave:item.chave,endereco_original:item.endereco,cidade:cidade.nome,bairro:null,latitude:null,longitude:null,precisao:'nao_localizado',status:'revisar',fonte:'OpenStreetMap'});
-      atualizarProgresso(((i+1)/faltantes.length)*100,'Localizando rua '+(i+1)+' de '+faltantes.length+'…');
-      if(i<faltantes.length-1)await new Promise(resolve=>setTimeout(resolve,1100));
+      const item=faltantes[i],rua=normalizarRuaDelivery(item.endereco),candidatos=conhecidos.get(rua);
+      const anterior=item.localizacao||{};
+      if(lojaAtual!==lojaConsulta)throw new Error('Loja alterada durante a consulta.');
+      if(identificados<20&&!anterior.bairro&&candidatos&&candidatos.size===1){
+        const bairro=[...candidatos][0];
+        await salvarLocalizacaoDelivery({endereco_chave:item.chave,endereco_original:item.endereco,cidade:cidade.nome,bairro,latitude:anterior.latitude??null,longitude:anterior.longitude??null,precisao:'bairro_reutilizado',status:'localizado',fonte:'Cadastro local'});
+        identificados++;
+      }else if(candidatos&&candidatos.size>1)duvidosos++;
+      else if(!candidatos) restantes.push(item);
+      atualizarProgresso(((i+1)/faltantes.length)*85,'Verificando cadastro '+(i+1)+' de '+faltantes.length+'…');
     }
-    fecharProgresso();renderMapaDelivery();alert(encontrados+' endereço(s) identificado(s).'+(resumo.pendentes.length>20?' Clique novamente para analisar o próximo grupo.':''));
-  }catch(erro){fecharProgresso();alert('Não foi possível concluir a localização: '+(erro.message||erro));}
+    // O Nominatim público não autoriza geocodificação sistemática em lote.
+    // Por isso, no máximo UMA consulta externa, iniciada pelo usuário, por clique.
+    const elegiveis=restantes.filter(item=>!tentativaDelivery(lojaConsulta,item.chave));
+    if(elegiveis.length){
+      if(Date.now()-ultimaBuscaExternaDelivery<3000){
+        erroExterno='Aguarde alguns segundos antes de realizar outra consulta externa.';
+      }else{
+        const item=elegiveis[0];
+        ultimaBuscaExternaDelivery=Date.now();
+        atualizarProgresso(90,'Pesquisando uma rua em fonte aberta…');
+        const consulta=enderecoConsultaDelivery(item.endereco)+', '+cidade.nome+', Minas Gerais, Brasil';
+        const resposta=await consultarLocalizacaoDelivery(consulta);
+        if(!resposta?.ok){erroExterno=resposta?.erro||'Serviço externo indisponível.';}
+        else {
+          if(lojaAtual!==lojaConsulta)throw new Error('Loja alterada durante a consulta.');
+          const resultados=resposta.resultados||[resposta.resultado].filter(Boolean);
+          const validos=resultados.map(r=>validarResultadoDelivery(r,item.endereco,cidade)).filter(Boolean);
+          const bairros=new Set(validos.map(v=>v.bairro.toLowerCase()));
+          if(validos.length&&bairros.size===1&&validos.length===resultados.length){
+            const {bairro,lat,lon}=validos[0];
+            await salvarLocalizacaoDelivery({endereco_chave:item.chave,endereco_original:item.endereco,cidade:cidade.nome,bairro,latitude:lat,longitude:lon,precisao:'bairro_consulta_pontual',status:'localizado',fonte:'OpenStreetMap/Nominatim'});
+            externos++;
+          }else{marcarTentativaDelivery(lojaConsulta,item.chave);if(resultados.length)duvidosos++;else semResultado++;}
+        }
+      }
+    }
+    atualizarProgresso(100,'Concluído');
+    fecharProgresso();renderMapaDelivery();
+    alert(identificados+' rua(s) identificada(s) pelo cadastro local. '+externos+' bairro(s) identificado(s) em consulta pontual gratuita. '+duvidosos+' resultado(s) ambíguo(s). '+semResultado+' consulta(s) sem resultado.'+(erroExterno?'\n'+erroExterno:'')+'\nA consulta externa é limitada a uma rua por clique para respeitar as regras do serviço público. As demais podem ser revisadas manualmente.');
+  }catch(erro){fecharProgresso();alert('Não foi possível concluir: '+(erro.message||erro));}
   finally{btn.disabled=false;}
 }
-
 async function salvarBairroManualDelivery(indice){
   const item=deliveryMapaPendencias[indice],input=document.getElementById('deliveryBairroManual'+indice);if(!item||!input)return;
   const bairro=input.value.trim();if(!bairro){input.focus();return;}
   const cidade=DELIVERY_CIDADES[lojaAtual]||DELIVERY_CIDADES.loja1,anterior=item.localizacao||{};
   try{
-    let latitude=anterior.latitude??null,longitude=anterior.longitude??null;
-    if(!coordenadaValidaDelivery(latitude)||!coordenadaValidaDelivery(longitude)){const retorno=await consultarLocalizacaoDelivery(`${bairro}, ${cidade.nome}, ${cidade.uf}, Brasil`),r=retorno?.resultado;if(r){latitude=Number(r.lat);longitude=Number(r.lon);}}
-    await salvarLocalizacaoDelivery({endereco_chave:item.chave,endereco_original:item.endereco,cidade:cidade.nome,bairro,latitude,longitude,precisao:'bairro_manual',status:'localizado',fonte:'Revisão manual'});renderMapaDelivery();
-  }
-  catch(erro){alert('Não foi possível salvar o bairro: '+(erro.message||erro));}
+    await salvarLocalizacaoDelivery({endereco_chave:item.chave,endereco_original:item.endereco,cidade:cidade.nome,bairro,latitude:anterior.latitude??null,longitude:anterior.longitude??null,precisao:'bairro_manual',status:'localizado',fonte:'Revisão manual'});
+    renderMapaDelivery();
+  }catch(erro){alert('Não foi possível salvar o bairro: '+(erro.message||erro));}
 }
 
 /* ================= VENDAS COM CUSTO ================= */

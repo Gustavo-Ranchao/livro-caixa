@@ -5,7 +5,7 @@ const { pathToFileURL } = require('url');
 
 const PAGINA_INICIAL = path.join(__dirname, 'index.html');
 const URL_INICIAL = pathToFileURL(PAGINA_INICIAL).href;
-app.userAgentFallback = 'RanchaoBebidasERP/1.2.71 (mapa interno de entregas)';
+app.userAgentFallback = 'RanchaoBebidasERP/1.2.72 (mapa interno de entregas)';
 let janelaPrincipal = null;
 const janelasModulos = new Map();
 let estadoAtualizacao = { tipo: 'inicial', mensagem: 'Pronto para verificar atualizações.', versaoAtual: app.getVersion() };
@@ -120,11 +120,11 @@ app.whenReady().then(() => {
     if(espera)await new Promise(resolve=>setTimeout(resolve,espera));
     ultimaConsultaGeografica=Date.now();
     try{
-      const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&countrycodes=br&q='+encodeURIComponent(endereco);
-      const resposta=await fetch(url,{headers:{Accept:'application/json','User-Agent':'RanchaoBebidasERP/1.2.71 (consulta manual de enderecos delivery)'}});
+      const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=br&q='+encodeURIComponent(endereco);
+      const resposta=await fetch(url,{headers:{Accept:'application/json','User-Agent':'RanchaoBebidasERP/1.2.72 (consulta pontual de enderecos delivery)'}});
       if(!resposta.ok)return {ok:false,erro:'Serviço de localização indisponível.'};
       const lista=await resposta.json();
-      return {ok:true,resultado:Array.isArray(lista)&&lista.length?lista[0]:null};
+      return {ok:true,resultados:Array.isArray(lista)?lista:[]};
     }catch(erro){return {ok:false,erro:erro&&erro.message?erro.message:'Falha na localização.'};}
   });
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
