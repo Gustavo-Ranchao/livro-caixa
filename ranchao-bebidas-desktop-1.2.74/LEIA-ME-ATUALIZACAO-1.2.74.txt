@@ -1,0 +1,2 @@
+Versão 1.2.74 — Mapa de entregas
+Envie os arquivos extraídos ao GitHub, preservando .github e a estrutura do repositório. Confira index.html, renderer.js, main.js, package.json e package-lock.json antes de publicar pelo Actions. Não há SQL novo. A barra Ruas e bairros · Excel aparece acima dos indicadores do mapa. Teste exportação e importação no Windows.
