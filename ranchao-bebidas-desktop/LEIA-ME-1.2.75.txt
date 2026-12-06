@@ -1,0 +1,6 @@
+Versão 1.2.75 — candidata a teste.
+1. Faça backup. Execute checklist-1.2.75.sql no SQL Editor do Supabase antes de publicar.
+2. Substitua index.html, renderer.js, main.js, package.json e package-lock.json na raiz e na pasta ranchao-bebidas-desktop do GitHub. Preserve .github e demais arquivos.
+3. Execute Actions com versão 1.2.75.
+4. Teste login após fechar/reabrir, inatividade, checklist em três meses e comprovantes De/Para. Itens antigos continuam recorrentes. Edição de título continua global.
+Não validado em Windows ou banco real.

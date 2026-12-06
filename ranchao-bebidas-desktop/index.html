@@ -2962,6 +2962,7 @@
     <button class="modal-close" onclick="fecharChecklistItemModal()">✕</button>
     <h2 id="checklistItemModalTitulo">Novo item do checklist</h2>
     <div class="fld"><label>O que precisa ser feito</label><input id="checklistItem_titulo" placeholder="Ex: Conferir Combinação de Pagamentos" onkeydown="if(event.key==='Enter'){event.preventDefault();salvarItemChecklist();}"></div>
+    <div class="fld" id="checklistRecorrencia"><label>Repetição</label><select id="checklistRecorrente"><option value="sim">Neste mês e nos meses seguintes</option><option value="nao">Somente neste mês</option></select></div>
     <div class="formerr" id="checklistItemErr">Digite o que precisa ser feito.</div>
     <button class="addbtn" id="checklistItemSalvarBtn" onclick="salvarItemChecklist()">Salvar</button>
   </div>
@@ -2970,7 +2971,8 @@
 <div id="confirmExclusaoChecklistItemModal" class="modal-overlay">
   <div class="modal-box" style="max-width:420px;">
     <h2>Excluir item do checklist?</h2>
-    <p class="modal-sub">Isso remove o item do modelo e apaga o histórico de "feito"/observação dele em todos os meses. Essa ação não pode ser desfeita.</p>
+    <p class="modal-sub">O histórico anterior será preservado.</p>
+    <div class="fld"><label>Excluir</label><select id="checklistExcluirEscopo"><option value="mes">Somente neste mês</option><option value="futuro">Neste mês e nos seguintes</option></select></div>
     <div class="modal-actions">
       <button class="addbtn" style="background:var(--rust);" onclick="confirmarExclusaoChecklistItemOk()">Excluir</button>
       <button class="cancelbtn" onclick="fecharConfirmacaoExclusaoChecklistItem()">Cancelar</button>
