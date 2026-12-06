@@ -5,7 +5,7 @@ const { pathToFileURL } = require('url');
 
 const PAGINA_INICIAL = path.join(__dirname, 'index.html');
 const URL_INICIAL = pathToFileURL(PAGINA_INICIAL).href;
-app.userAgentFallback = 'RanchaoBebidasERP/1.2.74 (mapa interno de entregas)';
+app.userAgentFallback = 'RanchaoBebidasERP/1.2.75 Electron/' + process.versions.electron;
 let janelaPrincipal = null;
 const janelasModulos = new Map();
 let estadoAtualizacao = { tipo: 'inicial', mensagem: 'Pronto para verificar atualizações.', versaoAtual: app.getVersion() };

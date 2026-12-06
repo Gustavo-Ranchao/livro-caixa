@@ -4408,12 +4408,16 @@ function lcInterpretarTexto(texto){
       if(dm)documento=dm[1];
     }
   }
-  if(recebedor){
-    const pos=t.toLowerCase().indexOf(recebedor.toLowerCase());
-    const trecho=pos>=0?t.slice(pos,pos+500):t;
-    const dm=trecho.match(/(?:CPF|CNPJ)\s*\n?\s*([\d.\/-]{11,20})/i);if(dm)documento=dm[1];
+  // Somente documentos explicitamente associados ao destinatário.
+  documento='';
+  const blocos=t.split(/(?:^|\n)\s*(?:Para|Destinat[aá]rio|Benefici[aá]rio|Favorecido|Recebedor)\s*:?\s*(?=\n|[^\n])/i).slice(1);
+  const docs=new Set();
+  for(const parte of blocos){
+    const bloco=parte.split(/(?:^|\n)\s*(?:De|Pagador|Remetente|Dados do pagador|Dados do pagamento|Detalhes do pagamento|Ouvidoria|Autentica[cç][aã]o)\s*(?=:|\n|$)/i)[0];
+    const dm=bloco.match(/(?:CPF\/CNPJ|CNPJ|CPF)\s*:?\s*([*\d][\d.*\/-]{8,24})/i);
+    if(dm)docs.add(dm[1]);
   }
-  if(!documento){const dm=t.match(/(?:CPF|CNPJ)\s*(?:do favorecido|do recebedor)?\s*\n?\s*([\d.\/-]{11,20})/i);if(dm)documento=dm[1];}
+  if(docs.size===1)documento=[...docs][0];
   if(!recebedor&&ehExtratoImagem){const rm=t.match(/Rece\S{0,8}\s+Pix\s*\n\s*([^\n]+?)(?=\n|\s+[*\d]{3}[.\s]\d{3})/i);if(rm)recebedor=rm[1].trim();}
   let valor=0;
   const vm=(ehSicoobBoleto?plano.match(/(?:^|\s)Pago\s*:?\s*R\$\s*([\d.]+,\d{2})/i):null)
@@ -12579,7 +12583,7 @@ async function carregarChecklist(){
   const { data: itens, error: erroItens } = await sb.from('checklist_itens')
     .select('*').eq('loja', lojaAtual).eq('ativo', true).order('ordem');
   if(erroItens){ console.error('Erro ao carregar checklist:', erroItens); checklistItensCache = []; }
-  else checklistItensCache = itens || [];
+  else checklistItensCache = (itens || []).filter(it=>(!it.mes_inicio||it.mes_inicio<=checklistMesAtual)&&(!it.mes_fim||it.mes_fim>=checklistMesAtual)&&!(it.meses_excluidos||[]).includes(checklistMesAtual));
 
   checklistExecucoesCache = {};
   if(checklistItensCache.length>0){
@@ -12674,6 +12678,8 @@ async function moverItemChecklist(itemId, direcao){
 
 function abrirNovoItemChecklist(){
   checklistItemEditandoId = null;
+  document.getElementById('checklistRecorrencia').style.display='';
+  document.getElementById('checklistRecorrente').value='sim';
   document.getElementById('checklistItemModalTitulo').textContent = 'Novo item do checklist';
   document.getElementById('checklistItem_titulo').value = '';
   document.getElementById('checklistItemErr').style.display = 'none';
@@ -12684,6 +12690,7 @@ function abrirEditarItemChecklist(id){
   const it = checklistItensCache.find(x=>x.id===id);
   if(!it) return;
   checklistItemEditandoId = id;
+  document.getElementById('checklistRecorrencia').style.display='none';
   document.getElementById('checklistItemModalTitulo').textContent = 'Editar item do checklist';
   document.getElementById('checklistItem_titulo').value = it.titulo;
   document.getElementById('checklistItemErr').style.display = 'none';
@@ -12713,7 +12720,7 @@ async function salvarItemChecklist(){
     if(error){ err.textContent = 'Erro ao salvar: ' + error.message; err.style.display = 'block'; return; }
   }else{
     const proximaOrdem = checklistItensCache.length>0 ? Math.max(...checklistItensCache.map(i=>i.ordem||0)) + 1 : 0;
-    const { error } = await sb.from('checklist_itens').insert({ loja: lojaAtual, titulo, ordem: proximaOrdem });
+    const { error } = await sb.from('checklist_itens').insert({ loja: lojaAtual, titulo, ordem: proximaOrdem, mes_inicio: checklistMesAtual, mes_fim: document.getElementById('checklistRecorrente').value==='sim'?null:checklistMesAtual });
     btn.disabled = false;
     if(error){ err.textContent = 'Erro ao salvar: ' + error.message; err.style.display = 'block'; return; }
   }
@@ -12724,6 +12731,7 @@ async function salvarItemChecklist(){
 
 function confirmarExclusaoChecklistItem(id){
   checklistExcluindoId = id;
+  document.getElementById('checklistExcluirEscopo').value='mes';
   document.getElementById('confirmExclusaoChecklistItemModal').style.display = 'flex';
 }
 function fecharConfirmacaoExclusaoChecklistItem(){
@@ -12732,7 +12740,12 @@ function fecharConfirmacaoExclusaoChecklistItem(){
 }
 async function confirmarExclusaoChecklistItemOk(){
   if(!checklistExcluindoId) return;
-  const { error } = await sb.from('checklist_itens').delete().eq('id', checklistExcluindoId);
+  const it=checklistItensCache.find(x=>x.id===checklistExcluindoId);
+  if(!it)return;
+  const [ano,mes]=checklistMesAtual.split('-').map(Number);
+  const anterior=new Date(Date.UTC(ano,mes-2,1)).toISOString().slice(0,7);
+  const dados=document.getElementById('checklistExcluirEscopo').value==='futuro'?{mes_fim:anterior}:{meses_excluidos:[...new Set([...(it.meses_excluidos||[]),checklistMesAtual])]};
+  const { error } = await sb.from('checklist_itens').update(dados).eq('id', checklistExcluindoId);
   fecharConfirmacaoExclusaoChecklistItem();
   if(error){ alert('Erro ao excluir: ' + error.message); return; }
   await carregarChecklist();
@@ -13690,6 +13703,7 @@ async function aplicarSessao(session, opts){
     }
     document.getElementById('app').classList.add('on');
     document.getElementById('loadingScreen').style.display = 'none';
+    if(!EH_JANELA_MODULO) voltarAoInicio();
     await abrirModuloInicialDaJanela();
     if(!EH_JANELA_MODULO)agendarCentralNotificacoes();
   }else{
@@ -13699,6 +13713,8 @@ async function aplicarSessao(session, opts){
     fecharPopupAniversario();
     fecharPopupAgenda();
     fecharCentralNotificacoes();
+    document.getElementById('li_senha').value = '';
+    if(!EH_JANELA_MODULO) voltarAoInicio();
     document.getElementById('app').classList.remove('on');
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('loadingScreen').style.display = 'none';
