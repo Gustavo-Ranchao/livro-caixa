@@ -11156,7 +11156,7 @@ function normalizarNumeroNfComb(valor){
 
 function extrairNumerosNfPagamentoComb(descricao){
   const texto=String(descricao||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  const encontrados=new Set(),regex=/(?:\bNF\s*-?\s*E\b|\bNFE\b|\bNF\b|\bNOTA\s+FISCAL\b|\bNOTA\b)\s*(?:N[Oº°]?\.?\s*)?[:#.-]*\s*(\d{3,})/g;
+  const encontrados=new Set(),regex=/(?:\bNF\s*-?\s*E\b|\bNFE\b|\bNF\b|\bNOTA\s+FISCAL\b|\bNOTA\b)\s*(?:N[Oº°]?\.?\s*)?[:#.-]*\s*(\d{1,3}(?:\.\d{3})+|\d{3,})(?!\d|\.\d)/g;
   let m;while((m=regex.exec(texto))!==null){const numero=normalizarNumeroNfComb(m[1]);if(numero)encontrados.add(numero);}
   return encontrados;
 }
@@ -11385,6 +11385,44 @@ function linhaGrupoComb(g){
   `;
 }
 
+// Sugestões adicionais: nunca modificam vínculos existentes nem os valores originais.
+function sugestaoNfPendenteComb(c, compras, pagamentos){
+  const nf=normalizarNumeroNfComb(c.numNF);
+  if(!nf || compras.filter(x=>normalizarNumeroNfComb(x.numNF)===nf).length!==1) return null;
+  const candidatos=pagamentos.filter(p=>{
+    const notas=extrairNumerosNfPagamentoComb(p.descricao);
+    return notas.size===1 && notas.has(nf) && Number(p.valor)>0;
+  });
+  if(!candidatos.length) return null;
+  const cent=v=>Math.round(Number(v)*100);
+  const total=candidatos.reduce((a,p)=>a+cent(p.valor),0), alvo=cent(c.valor);
+  if(alvo<=0 || total>alvo+500) return null;
+  const parcelas=candidatos.map(p=>String(p.descricao).match(/\b(\d{1,2})\s*\/\s*(\d{1,2})\b/));
+  const marcadas=parcelas.filter(Boolean);
+  if(marcadas.length && (marcadas.length!==parcelas.length || new Set(marcadas.map(m=>m[2])).size!==1 || new Set(marcadas.map(m=>m[1])).size!==marcadas.length || marcadas.some(m=>+m[1]<1||+m[1]>+m[2]))) return null;
+  const incompleto=marcadas.length>0 && marcadas.length<Number(marcadas[0][2]);
+  const parcial=incompleto || total<alvo-500;
+  return {pagamentos:candidatos, total:total/100, diff:(total-alvo)/100, parcial};
+}
+function rotuloSugestaoNfComb(c){
+  const r=combPagResultado;
+  const compras=[...r.comprasSemPar,...r.pares.map(x=>x.compra),...r.grupos.flatMap(g=>g.compras),...(r.bonificacoes||[])];
+  const a=sugestaoNfPendenteComb(c,compras,r.pagamentosSemPar);
+  if(!a) return '';
+  const texto=a.parcial?'Parcial — '+brl(a.total)+' encontrado':a.diff===0?'NF correspondente — valor exato':'NF correspondente — diferença '+brl(Math.abs(a.diff));
+  return ' <small style="display:block;color:var(--muted);">'+escapeHtml(texto)+'</small>'+ (a.parcial?'':`<button class="filter-btn" data-id="${escapeHtml(String(c.id))}" onclick="selecionarSugestaoNfComb(this.dataset.id)">Revisar vínculo</button>`);
+}
+function selecionarSugestaoNfComb(id){
+  const r=combPagResultado, c=r.comprasSemPar.find(x=>String(x.id)===String(id));
+  if(!c) return;
+  const compras=[...r.comprasSemPar,...r.pares.map(x=>x.compra),...r.grupos.flatMap(g=>g.compras),...(r.bonificacoes||[])];
+  const a=sugestaoNfPendenteComb(c,compras,r.pagamentosSemPar);
+  if(!a || a.parcial) return;
+  combPagSelecaoCompras.clear(); combPagSelecaoPagamentos.clear();
+  combPagSelecaoCompras.add(String(c.id)); a.pagamentos.forEach(p=>combPagSelecaoPagamentos.add(String(p.id)));
+  renderResultadoCombinacaoPagamentos(); abrirConfirmacaoVincularManualComb();
+}
+
 function renderResultadoCombinacaoPagamentos(){
   const { pares, grupos, comprasSemPar, pagamentosSemPar, bonificacoes } = combPagResultado;
   const gruposAuto = (grupos||[]).filter(g=>!g.manual);
@@ -11492,7 +11530,7 @@ function renderResultadoCombinacaoPagamentos(){
         <tr>
           <td style="width:34px;"><input type="checkbox" data-id="${escapeHtml(String(c.id))}" ${combPagSelecaoCompras.has(String(c.id))?'checked':''} onchange="toggleSelecaoCompraComb(this)"></td>
           <td>${escapeHtml(c.nomeFantasia || c.razaoSocial)}</td>
-          <td>${escapeHtml(String(c.numNF||''))}</td>
+          <td>${escapeHtml(String(c.numNF||''))}${rotuloSugestaoNfComb(c)}</td>
           <td class="data">${c.emissao ? fmtData(c.emissao) : '—'}</td>
           <td class="valor" style="color:var(--rust);">${brl(c.valor)}</td>
           <td style="white-space:nowrap;"><button class="filter-btn" style="padding:4px 10px;font-size:12px;" data-id="${escapeHtml(String(c.id))}" onclick="abrirFormularioManualComb('compra',this.dataset.id)">✎</button> <button class="filter-btn" style="padding:4px 10px;font-size:12px;color:var(--rust);" data-tipo="compra" data-id="${escapeHtml(String(c.id))}" data-rotulo="${escapeHtml((c.nomeFantasia||c.razaoSocial)+' — '+brl(c.valor))}" onclick="abrirConfirmacaoExcluirItemComb(this)">🗑</button></td>
