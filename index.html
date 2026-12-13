@@ -841,6 +841,7 @@
       <button class="top-module-btn" data-category="comprasEstoque" data-view="controleEstoque" onclick="mudarViewPrincipal('controleEstoque')"><span class="top-module-icon">📈</span>Controle de Estoque</button>
       <button class="top-module-btn" data-category="comprasEstoque" data-view="contagensEstoque" onclick="mudarViewPrincipal('contagensEstoque')"><span class="top-module-icon">🔢</span>Contagens de Estoque</button>
       <button class="top-module-btn" data-category="comprasEstoque" data-view="ocorrenciasEntregas" onclick="mudarViewPrincipal('ocorrenciasEntregas')"><span class="top-module-icon">⚠️</span>Ocorrências de Entregas</button>
+      <button class="top-module-btn" data-category="equipe" data-view="folha" onclick="mudarViewPrincipal('folha')"><span class="top-module-icon">▤</span>Folha de pagamento</button>
       <button class="top-module-btn" data-category="equipe" data-view="bancoHoras" onclick="mudarViewPrincipal('bancoHoras')"><span class="top-module-icon">🕐</span>Banco de Horas</button>
       <button class="top-module-btn" data-category="equipe" data-view="colaboradores" onclick="mudarViewPrincipal('colaboradores')"><span class="top-module-icon">👥</span>Colaboradores</button>
       <button class="top-module-btn" data-category="equipe" data-view="aniversarios" onclick="mudarViewPrincipal('aniversarios')"><span class="top-module-icon">🎂</span>Aniversários</button>
@@ -1063,6 +1064,11 @@
     </div>
     </div>
 
+    <div id="viewFolha" style="display:none;">
+      <div class="panel"><div class="panel-head"><h2>Folha de pagamento — controle gerencial</h2></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px"><input type="month" id="fpMes" onchange="fpCarregar()"><button class="cancelbtn" onclick="fpImportar(false)">Importar colaboradores</button><button class="cancelbtn" onclick="fpImportar(true)">Copiar mês anterior</button><button class="cancelbtn" onclick="fpAvulso()">+ Avulso</button><button class="addbtn" id="fpSalvar" onclick="fpSalvar()">Salvar</button><button class="cancelbtn" id="fpFechar" onclick="fpFechar()">Fechar folha</button><button class="cancelbtn" onclick="fpExportar(false)">Excel</button><button class="cancelbtn" onclick="fpExportar(true)">PDF</button></div>
+      <div id="fpStatus" style="padding:8px 12px"></div><div style="overflow:auto;max-width:100%"><table id="fpTabela" style="border-collapse:collapse;width:100%;font-size:11px;white-space:nowrap"></table></div><div id="fpResumo" style="padding:16px;line-height:2"></div></div>
+    </div>
     <div id="viewBancoHoras" style="display:none;">
       <div class="bh-module-head">
         <div><h1>Banco de Horas</h1><p>Controle de jornadas, ocorrências, atestados e relatórios da equipe.</p></div>
