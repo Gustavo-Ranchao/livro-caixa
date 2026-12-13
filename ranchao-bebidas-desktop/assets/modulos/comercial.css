@@ -1,0 +1,57 @@
+/* Componentes comuns às quatro telas de vendas e seus diálogos. */
+.gc-view,.gc-modal { --navy:#1e355b; min-width:0; color:var(--ink); font-family:var(--font-sans) }
+.gc-view [hidden],.gc-modal [hidden] { display:none!important }
+.gc-view .rec-toolbar h2,.gc-modal h2 { font-size:20px; font-weight:700; line-height:1.25 }
+.gc-view .panel-head h2,.gc-modal .panel-head h2 { font-size:16px }
+.gc-grid,.gc-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); gap:14px }
+.gc-grid .fld { min-width:0; margin:0 }
+.gc-grid .gc-wide { grid-column:1/-1 }
+.gc-grid .gc-double { grid-column:span 2 }
+:is(.gc-view,.gc-modal) .fld label { font-size:11px; font-weight:600; color:#4c607b; letter-spacing:.03em }
+:is(.gc-view,.gc-modal) .fld :is(input,select,textarea) { min-width:0; min-height:37px; background-color:#fff; border-radius:7px; font-size:14px }
+:is(.gc-view,.gc-modal) :is(input,select,textarea,button):focus-visible { outline:2px solid #2563eb; outline-offset:2px }
+:is(.gc-view,.gc-modal) .filter-btn { background:white; color:#254469; font:600 13px var(--font-sans); padding:8px 13px; border-radius:7px; min-height:34px; transition:background .15s,border-color .15s }
+:is(.gc-view,.gc-modal) .filter-btn:hover { background:#edf4ff; border-color:#7394c4 }
+:is(.gc-view,.gc-modal) .gc-primary { background:#2156ac; border-color:#2156ac; color:#fff }
+:is(.gc-view,.gc-modal) .gc-primary:hover { background:#143f87; border-color:#143f87 }
+:is(.gc-view,.gc-modal) button:disabled { cursor:default; opacity:.65 }
+.gc-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.gc-card { border-radius:12px; border:1px solid var(--paper3); padding:14px 16px; background:white; box-shadow:0 3px 10px #1e355b08; min-width:0 }
+.gc-card small,.gc-card span { display:block; color:#566881; line-height:1.4; font-size:12px }
+.gc-card small { text-transform:uppercase; font-size:11px; font-weight:700; letter-spacing:.035em }
+.gc-card strong { display:block; font-size:clamp(18px,1.7vw,24px); font-weight:700; line-height:1.3; font-variant-numeric:tabular-nums; margin:6px 0; overflow-wrap:anywhere }
+.gc-muted { color:#5a6e89; font-size:13px; line-height:1.45 }
+.gc-empty,table.ledger td.gc-empty { color:var(--muted); text-align:center; padding:24px; white-space:normal }
+.gc-money,table.ledger .gc-money { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+.gc-pos,.ledger td.gc-pos { color:#17733b }
+.gc-neg,.ledger td.gc-neg { color:#b4233a }
+.gc-zero,.ledger td.gc-zero { color:#64748b }
+.gc-badge { display:inline-flex; align-items:center; padding:4px 9px; background:#edf1f6; border-radius:20px; font-size:12px; font-weight:600; color:#53657e; white-space:nowrap }
+.gc-badge.cotacao { color:#805600; background:#fff1cd }
+.gc-badge.pendente { color:#1c509f; background:#e6f0ff }
+.gc-badge.finalizada { color:#11643f; background:#daf5e8 }
+.gc-badge.cancelada { color:#a62a41; background:#ffe8ec }
+.gc-modal { margin:auto; width:min(560px,95vw); max-width:none; max-height:92dvh; border:1px solid var(--paper3); border-radius:15px; padding:0; box-shadow:0 20px 70px #10204030 }
+.gc-modal.gc-largo { width:min(1100px,95vw) }
+.gc-modal::backdrop { background:#15274273 }
+.gc-modal-topo { position:sticky; top:0; background:#fff; display:flex; gap:12px; align-items:center; justify-content:space-between; border-bottom:1px solid var(--paper3); padding:14px 20px; z-index:3 }
+.gc-modal-topo h2 { margin:0; overflow-wrap:anywhere }
+.gc-fechar { border:none; cursor:pointer; padding:0; background:#eef3fa; border-radius:8px; font:24px/32px var(--font-sans); color:#314769; min-width:32px }
+.gc-modal-corpo { padding:18px 20px }
+body:has(.gc-modal[open]) { overflow:hidden }
+@media(max-width:700px){
+  .main:has(.gc-view:not([style*="display: none"]):not([style*="display:none"])) { padding:12px }
+  .gc-grid .gc-double { grid-column:1/-1 }
+  .gc-grid,.gc-cards { gap:10px }
+  .gc-modal-topo,.gc-modal-corpo,.gc-card { padding:12px }
+  .gc-modal .tablewrap,.gc-view .tablewrap { overflow-x:auto }
+  :is(.gc-view,.gc-modal) .filter-btn { min-height:38px }
+  .gc-view .rec-toolbar { gap:10px; margin-bottom:12px }
+}
+@media(max-width:520px){
+  #moduleContextBar { gap:8px; padding:8px 10px }
+  #moduleContextBar .module-context-label { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+  #codigoLojaModulo { width:64px; padding-inline:8px }
+  #nomeLojaSelecionada { min-width:0; flex:1; line-height:1.3 }
+  #listaLojasPopup { width:calc(100% - 16px); right:8px; top:calc(100% + 4px) }
+}

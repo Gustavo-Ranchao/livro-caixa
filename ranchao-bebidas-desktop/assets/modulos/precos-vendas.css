@@ -1,0 +1,43 @@
+#viewPrecosVendas .rec-toolbar h2 { margin: 0 0 4px }
+#viewPrecosVendas .gc-grid {
+  padding: 16px 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--paper3);
+}
+#viewPrecosVendas .fld { margin: 0; min-width: 0 }
+#viewPrecosVendas .gc-muted { overflow-wrap: anywhere }
+#viewPrecosVendas .ledger { table-layout: fixed }
+#viewPrecosVendas .ledger th:first-child { width: 15% }
+#viewPrecosVendas .ledger th:nth-child(3) { width: 160px }
+#viewPrecosVendas .ledger th:last-child { width: 240px }
+#gcpCorpo td { white-space: normal; overflow-wrap: anywhere }
+#gcpCorpo small { display: block }
+#gcpCorpo .gcp-edicao {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+#gcpCorpo input { text-align: right; font-variant-numeric: tabular-nums }
+#gcpCorpo button:disabled { color: var(--muted); background: var(--paper2); border-color: var(--paper3) }
+#gcpAviso { font-size: 13px }
+#gcpRodape { justify-content: center; padding: 14px; border-top: 1px solid var(--paper3) }
+#gcpRodape[hidden] { display: none }
+@media (max-width: 880px) {
+  #viewPrecosVendas .gc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #viewPrecosVendas .gc-double { grid-area: 2 / 1 / 3 / -1 }
+}
+@media (max-width: 700px) {
+  #viewPrecosVendas .ledger, #gcpCorpo { min-width: 0; width: 100%; display: block }
+  #viewPrecosVendas .ledger thead { display: none }
+  #gcpCorpo tr { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; padding: 14px }
+  #gcpCorpo td { display: block; padding: 0; overflow: visible }
+  #gcpCorpo td:first-child { color: var(--muted); max-width: 30vw }
+  #gcpCorpo td:nth-child(n+3), #gcpCorpo td.gc-empty { grid-column: 1/-1 }
+  #gcpCorpo td:nth-child(3)::before { content: 'Preço em vigor · '; color: var(--muted) }
+  #gcpCorpo small { display: inline; margin-left: 6px }
+  #gcpCorpo td.gc-empty { max-width: none }
+}
+@media (max-width: 460px) {
+  #viewPrecosVendas .gc-grid { grid-template-columns: minmax(0, 1fr); padding: 14px }
+}

@@ -1,0 +1,47 @@
+#vpFormTitulo{margin:0 0 4px}
+#vpEditor{margin:0;padding:0;border:0;min-width:0}
+#vpEditor [hidden]{display:none}
+#vpEditor .panel + .panel{margin-top:16px}
+#vpEditor .gc-grid{grid-template-columns:repeat(4,minmax(0,1fr));padding:16px 20px}
+#vpEditor .fld{min-width:0;margin:0}
+#vpEditor .vp-linha{grid-template-columns:minmax(260px,3fr) 1fr 1.2fr auto;align-items:end}
+#vpEditor .vp-produtos{overflow:visible}
+#vpEditor .vp-produtos > header{border-radius:12px 12px 0 0}
+#vpEditor .vp-busca{position:relative}
+#vpSugestoes{left:0;top:calc(100% + 4px);width:100%;max-height:260px;overflow:auto}
+#vpSugestoes button{gap:8px;text-align:left}
+#vpSugestoes button span:first-child{overflow-wrap:anywhere}
+#vpSugestoes button span:last-child{white-space:nowrap}
+#vpSugestoes button[aria-selected=true]{color:#1e40af;background:#eaf2ff}
+#vpEditor .ledger{table-layout:auto}
+#vpEditor .ledger :is(th,td):nth-child(n+4){text-align:right}
+#vpItens td:nth-child(2){min-width:160px;white-space:normal;overflow-wrap:anywhere}
+#vpItens .gc-empty{text-align:center}
+#vpEditor .vp-indicador .gc-zero{color:#667085}
+#vpEditor .vp-indicador .gc-neg{color:#b4233a}
+#vpEditor .vp-indicador .gc-pos{color:#17733b}
+#vpEditor .rec-actions{align-items:center}
+#vpEditor .rec-actions span{margin-left:auto}
+#vpEditor .gc-primary{min-height:37px}
+#vpEditor input[readonly]{background:#f7f9fc;font-variant-numeric:tabular-nums}
+#vpEditor #vpTotal{font-weight:700;color:#1e355b;border-color:#9db2d4;background:#edf4ff}
+#vpAviso,#vpPrevia{padding:12px 20px;font-size:13px;background:#fff7e6;color:#805600}
+#vpPrevia{background:#edf4ff;color:#1e355b}
+@media(max-width:940px){
+  #vpEditor .gc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #vpEditor .vp-busca,#vpAdicionarBtn{grid-column:1/-1}
+}
+@media(max-width:540px){
+  #vpEditor .gc-grid{grid-template-columns:minmax(0,1fr);padding:14px}
+  #vpEditor .gc-double{grid-column:auto}
+  #vpEditor .rec-actions span{margin-left:0}
+}
+@media(max-width:640px){
+  #vpEditor #vpItens tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px}
+  #vpEditor #vpItens td{display:block;padding:0;text-align:left;min-width:0;overflow-wrap:anywhere}
+  #vpItens td[data-label]::before{display:block;content:attr(data-label);font-size:11px;color:var(--muted);margin-bottom:3px}
+  #vpEditor #vpItens td:nth-child(2){grid-column:1/-1;grid-row:1;font-weight:700;font-size:14px}
+  #vpEditor #vpItens td:nth-child(9){align-self:center}
+  #vpEditor #vpItens .iconbtn{width:36px;height:36px}
+  #vpEditor #vpItens td.gc-empty{grid-column:1/-1;text-align:center}
+}

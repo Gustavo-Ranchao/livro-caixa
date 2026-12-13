@@ -708,6 +708,11 @@
   }
   @media(max-width:760px){.rec-form-grid,.rec-config-grid{grid-template-columns:1fr;}.rec-span-2,.rec-span-3,.rec-config-grid .full{grid-column:auto;}.rec-preview{margin-left:14px;margin-right:14px;}.rec-actions{padding-left:14px;padding-right:14px;}.holerite-row{grid-template-columns:1fr 1fr;}.holerite-resumo{grid-template-columns:1fr;}.contratos-tabs{overflow-x:auto;}.orc-item-row{grid-template-columns:1fr 1fr;padding:0 14px 12px;}.orc-resumo{grid-template-columns:1fr 1fr;margin-left:14px;margin-right:14px;}.man-filtros{width:100%;justify-content:stretch;margin-left:0}.man-filtro{flex:1 1 140px}.man-filtro.busca{flex-basis:100%}.man-filtro.busca input{width:100%}}
 </style>
+<link rel="stylesheet" href="assets/modulos/comercial.css">
+<link rel="stylesheet" href="assets/modulos/precos-vendas.css">
+<link rel="stylesheet" href="assets/modulos/clientes-vendas.css">
+<link rel="stylesheet" href="assets/modulos/venda-editor.css">
+<link rel="stylesheet" href="assets/modulos/gerenciar-vendas.css">
 </head>
 <body>
 
@@ -829,12 +834,14 @@
       <button class="top-module-btn" data-category="financeiro" data-view="pagamentoCaixa" onclick="mudarViewPrincipal('pagamentoCaixa')"><span class="top-module-icon">💵</span>Pagamento no Caixa</button>
       <button class="top-module-btn" data-category="financeiro" data-view="combinacaoPagamentos" onclick="mudarViewPrincipal('combinacaoPagamentos')"><span class="top-module-icon">🔗</span>Combinação</button>
       <button class="top-module-btn" data-category="financeiro" data-view="contratos" onclick="mudarViewPrincipal('contratos')"><span class="top-module-icon">📄</span>Contratos</button>
+      <button class="top-module-btn" data-category="vendas" data-view="novaVenda" onclick="mudarViewPrincipal('novaVenda')"><span class="top-module-icon">🧮</span>Cadastrar Venda</button>
+      <button class="top-module-btn" data-category="vendas" data-view="gerenciarVendas" onclick="mudarViewPrincipal('gerenciarVendas')"><span class="top-module-icon">📋</span>Gerenciar Vendas</button>
+      <button class="top-module-btn" data-category="vendas" data-view="clientesVendas" onclick="mudarViewPrincipal('clientesVendas')"><span class="top-module-icon">👥</span>Clientes</button>
+      <button class="top-module-btn" data-category="vendas" data-view="precosVendas" onclick="mudarViewPrincipal('precosVendas')"><span class="top-module-icon">🏷️</span>Tabelas de Preços</button>
       <button class="top-module-btn" data-category="vendas" data-view="vendasComCusto" onclick="mudarViewPrincipal('vendasComCusto')"><span class="top-module-icon">📊</span>Vendas com Custo</button>
       <button class="top-module-btn" data-category="vendas" data-view="metasVendas" onclick="mudarViewPrincipal('metasVendas')"><span class="top-module-icon">🎯</span>Metas de Vendas</button>
       <button class="top-module-btn" data-category="vendas" data-view="vendasDelivery" onclick="mudarViewPrincipal('vendasDelivery')"><span class="top-module-icon">🛵</span>Vendas Delivery</button>
-      <button class="top-module-btn" data-category="vendas" data-view="orcamentos" onclick="mudarViewPrincipal('orcamentos')"><span class="top-module-icon">📝</span>Orçamentos</button>
-      <button class="top-module-btn" data-category="vendas" data-view="tabelaPrecos" onclick="mudarViewPrincipal('tabelaPrecos')"><span class="top-module-icon">🏷️</span>Tabela de Preços</button>
-      <button class="top-module-btn" data-category="vendas" data-view="novaVenda" onclick="mudarViewPrincipal('novaVenda')"><span class="top-module-icon">🧮</span>Cadastrar Venda</button>
+      <button class="top-module-btn" data-category="comprasEstoque" data-view="tabelaPrecos" onclick="mudarViewPrincipal('tabelaPrecos')"><span class="top-module-icon">🏷️</span>Comparar Preços entre Lojas</button>
       <button class="top-module-btn" data-category="comprasEstoque" data-view="compras" onclick="mudarViewPrincipal('compras')"><span class="top-module-icon">🛒</span>Compras</button>
       <button class="top-module-btn" data-category="comprasEstoque" data-view="produtosEstoque" onclick="mudarViewPrincipal('produtosEstoque')"><span class="top-module-icon">📚</span>Produtos e Estoque</button>
       <button class="top-module-btn" data-category="comprasEstoque" data-view="inventario" onclick="mudarViewPrincipal('inventario')"><span class="top-module-icon">📦</span>Inventário</button>
@@ -865,8 +872,8 @@
       <span class="nome-loja-selecionada" id="nomeLojaSelecionada">—</span>
       <button type="button" class="abrir-lojas-btn" onclick="abrirListaLojas()" title="Abrir lista de lojas">Insert</button>
       <div class="lista-lojas-popup" id="listaLojasPopup">
-        <button type="button" onclick="escolherLojaLista('01')"><span><span class="codigo">01</span> — Loja 01</span><span>›</span></button>
-        <button type="button" onclick="escolherLojaLista('02')"><span><span class="codigo">02</span> — Loja 02</span><span>›</span></button>
+        <button type="button" onclick="escolherLojaLista('01')"><span><span class="codigo">01</span> — Curvelo</span><span>›</span></button>
+        <button type="button" onclick="escolherLojaLista('02')"><span><span class="codigo">02</span> — Inimutaba</span><span>›</span></button>
       </div>
     </div>
 
@@ -2133,17 +2140,120 @@
       <div class="panel"><div class="panel-head" style="gap:10px;flex-wrap:wrap;"><h2>Catálogo da loja</h2><div class="filters"><input id="peBusca" class="sem-maiuscula" placeholder="Código ou descrição" oninput="peRender()"><select id="peSaldo" onchange="peRender()"><option value="todos">Todos os saldos</option><option value="positivo">Saldo positivo</option><option value="zero">Saldo zerado</option><option value="negativo">Saldo negativo</option><option value="ausente">Ausentes na última importação</option></select></div></div><div style="padding:0 20px 8px;font-size:11px;color:var(--muted);">Estoque e custos aparecem primeiro; os preços de venda ficam organizados logo abaixo de cada produto.</div><div class="tablewrap" style="overflow-x:hidden;"><table class="ledger" style="width:100%;table-layout:fixed;"><thead><tr><th style="width:38px;"><input type="checkbox" onchange="peSelecionarTodos(this.checked)"></th><th style="width:90px;">Código</th><th>Descrição</th><th style="width:55px;">Un.</th><th style="width:78px;text-align:right">Saldo</th><th style="width:68px;text-align:right">F.E.</th><th style="width:88px;text-align:right">Embalagens</th><th style="width:105px;text-align:right">Custo un.</th><th style="width:112px;text-align:right">Custo total</th></tr></thead><tbody id="peBody"></tbody></table></div><div id="peEmpty" class="empty" style="display:none">Nenhum produto encontrado.</div></div>
     </div>
 
-    <div id="viewNovaVenda" style="display:none;">
-      <div class="rec-toolbar"><div><h2 style="margin:0 0 4px;">Cadastrar venda</h2><div class="rec-config-status">Consulta de produtos e preços. Esta venda não altera o saldo do estoque.</div></div><button class="filter-btn" onclick="vpAbrirClientes()">👥 Clientes e tabelas</button></div>
-      <div class="panel" style="margin-bottom:18px;"><div class="panel-head"><h2 id="vpFormTitulo">Dados da venda</h2></div><div class="rec-form-grid"><div class="fld"><label>Data</label><input id="vpData" type="date"></div><div class="fld rec-span-2"><label>Cliente (opcional)</label><select id="vpCliente" onchange="vpClienteMudou()"><option value="">Consumidor não identificado — Padrão</option></select></div><div class="fld"><label>Tabela</label><input id="vpTabelaNome" value="Padrão" readonly></div><div class="fld"><label>Status</label><select id="vpStatus"><option value="cotacao">Cotação</option><option value="pendente">Pendente</option><option value="concluida" selected>Concluída</option><option value="cancelada">Cancelada</option></select></div></div></div>
-      <div class="panel" style="margin-bottom:18px;"><div class="panel-head"><h2>Adicionar ou editar produto</h2></div><div class="rec-form-grid"><div class="fld rec-span-2"><label>Pesquisar por código, descrição ou categoria</label><input id="vpBuscaProduto" class="sem-maiuscula" autocomplete="off" placeholder="Digite para pesquisar" oninput="vpPesquisarProdutos()" onkeydown="vpBuscaTecla(event)"><div id="vpSugestoes" class="lista-lojas-popup" style="position:relative;top:4px;left:0;width:100%;max-height:260px;overflow:auto;"></div></div><div class="fld"><label>Quantidade</label><input id="vpQuantidade" type="number" min="0.001" step="0.001" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('vpPreco').focus();}"></div><div class="fld"><label>Preço aplicado nesta venda</label><input id="vpPreco" type="number" min="0" step="0.01" onkeydown="if(event.key==='Enter'){event.preventDefault();vpAdicionarItem();}"></div></div><div class="rec-actions"><button id="vpAdicionarBtn" class="addbtn" style="width:auto" onclick="vpAdicionarItem()">Adicionar item</button><button id="vpCancelarEdicao" class="cancelbtn" style="display:none" onclick="vpCancelarEdicaoItem()">Cancelar edição</button></div></div>
-      <div class="panel" style="margin-bottom:18px;"><div class="panel-head"><h2>Itens</h2></div><div class="tablewrap"><table class="ledger"><thead><tr><th>Código</th><th>Descrição</th><th>Un.</th><th style="text-align:right">Quantidade</th><th style="text-align:right">Preço padrão</th><th style="text-align:right">Preço aplicado</th><th style="text-align:right">Economia</th><th style="text-align:right">Total</th><th></th></tr></thead><tbody id="vpItens"></tbody></table></div><div class="rec-form-grid"><div class="fld rec-span-2"><label>Observações</label><input id="vpObs" maxlength="500"></div><div class="fld"><label>Desconto (R$)</label><input id="vpDesconto" type="number" min="0" step="0.01" value="0" oninput="vpRenderItens()"></div><div class="fld"><label>Taxa de entrega (R$)</label><input id="vpEntrega" type="number" min="0" step="0.01" value="0" oninput="vpRenderItens()"></div><div class="fld"><label>Economia nos produtos</label><input id="vpEconomia" readonly value="R$ 0,00"></div><div class="fld"><label>Total com entrega</label><input id="vpTotal" readonly value="R$ 0,00"></div></div><div class="vp-indicadores"><div class="vp-indicador" id="vpMarkupCard"><div class="titulo">Markup</div><strong class="valor" id="vpMarkup">0,00%</strong><div class="formula">(Preço de venda − custo) ÷ custo × 100</div></div><div class="vp-indicador" id="vpMarkdownCard"><div class="titulo">Lucro bruto</div><strong class="valor" id="vpMarkdown">R$ 0,00</strong><div class="formula">Venda dos produtos − desconto − custo</div></div><div class="vp-indicador" id="vpMargemBrutaCard"><div class="titulo">Margem bruta</div><strong class="valor" id="vpMargemBruta">0,00%</strong><div class="formula">(Preço de venda − custo) ÷ preço de venda × 100</div></div></div><div style="padding:0 20px 12px;font-size:11px;color:var(--muted);">Indicadores calculados sobre os produtos após desconto geral, sem considerar taxa de entrega.</div><div class="rec-actions"><button id="vpSalvar" class="addbtn" style="width:auto" onclick="vpSalvarVenda()">Salvar venda</button><button id="vpCancelarVendaEdicao" class="cancelbtn" style="display:none" onclick="vpLimparVenda()">Cancelar edição</button><button class="cancelbtn" onclick="vpLimparVenda()">Limpar</button></div></div>
-      <div class="panel"><div class="panel-head"><h2>Histórico de vendas</h2><div class="filters"><input id="vpMes" type="month" onchange="vpCarregarHistorico()"></div></div><div class="tablewrap"><table class="ledger"><thead><tr><th>Número</th><th>Data</th><th>Cliente</th><th>Tabela</th><th style="text-align:right">Total</th><th>Status</th><th></th></tr></thead><tbody id="vpHistorico"></tbody></table></div></div>
+    <div id="viewNovaVenda" class="gc-view" style="display:none;">
+      <div class="rec-toolbar">
+        <div>
+          <h2 id="vpFormTitulo">Cadastrar venda</h2>
+          <div class="rec-config-status">A venda não altera o saldo do estoque. Registre os recebimentos em Gerenciar Vendas.</div>
+        </div>
+        <span id="vpCarregando" role="status"></span>
+      </div>
+      <fieldset id="vpEditor" disabled>
+        <section class="panel">
+          <header class="panel-head">
+            <h2>Dados da venda</h2>
+            <button id="vpNovoCliente" class="filter-btn" onclick="vpAbrirNovoCliente()">+ Novo cliente</button>
+          </header>
+          <div id="vpAviso" role="status" hidden></div>
+          <div class="gc-grid vp-dados">
+            <div class="fld gc-double"><label for="vpCliente">Cliente (opcional)</label><select id="vpCliente" onchange="vpClienteMudou()"></select></div>
+            <div class="fld"><label for="vpTabela">Tabela de preços</label><select id="vpTabela" onchange="vpTabelaMudou()"></select></div>
+            <div class="fld"><label for="vpData">Data</label><input id="vpData" type="date" required></div>
+            <div class="fld"><label for="vpStatus">Status</label><select id="vpStatus" onchange="vpAtualizarAcao()"></select></div>
+            <div class="fld"><label for="vpVencimento">Vencimento (opcional)</label><input id="vpVencimento" type="date"></div>
+            <div class="fld"><label for="vpModalidade">Modalidade</label>
+              <select id="vpModalidade" onchange="vpModalidadeMudou()">
+                <option value="retirada">Retirada na loja</option>
+                <option value="entrega">Entrega</option>
+              </select>
+            </div>
+            <div class="fld" id="vpCampoEntrega" hidden><label for="vpEntrega">Taxa de entrega (R$)</label><input id="vpEntrega" type="number" min="0" step="0.01" value="0" oninput="vpAtualizarTotais()"></div>
+          </div>
+          <section id="vpEndereco" hidden>
+            <header class="panel-head">
+              <h2>Endereço desta entrega</h2>
+              <button id="vpUsarCadastro" class="filter-btn" onclick="vpUsarEnderecoCliente()">Usar endereço do cadastro</button>
+            </header>
+            <div class="gc-grid vp-dados">
+              <div class="fld gc-double"><label for="vpRua">Rua / endereço</label><input id="vpRua"></div>
+              <div class="fld"><label for="vpNumeroEndereco">Número</label><input id="vpNumeroEndereco"></div>
+              <div class="fld"><label for="vpBairro">Bairro</label><input id="vpBairro"></div>
+              <div class="fld"><label for="vpCidade">Cidade</label><input id="vpCidade"></div>
+              <div class="fld"><label for="vpCep">CEP</label><input id="vpCep" inputmode="numeric"></div>
+              <div class="fld gc-double"><label for="vpComplemento">Complemento</label><input id="vpComplemento"></div>
+              <div class="fld gc-double"><label for="vpReferencia">Referência</label><input id="vpReferencia"></div>
+              <div class="fld gc-double"><label for="vpObservacoesEntrega">Observações da entrega (visíveis ao cliente)</label><input id="vpObservacoesEntrega"></div>
+            </div>
+          </section>
+        </section>
+
+        <section class="panel vp-produtos">
+          <header class="panel-head">
+            <h2>Produtos</h2>
+            <button id="vpCancelarEdicao" class="filter-btn" onclick="vpCancelarEdicaoItem()" hidden>Limpar item</button>
+          </header>
+          <div class="gc-grid vp-linha">
+            <div class="fld vp-busca">
+              <label for="vpBuscaProduto">Código, descrição ou categoria</label>
+              <input id="vpBuscaProduto" class="sem-maiuscula" role="combobox" aria-controls="vpSugestoes" aria-expanded="false"
+                aria-autocomplete="list" autocomplete="off" placeholder="Pesquisar produto" oninput="vpPesquisarProdutos()" onkeydown="vpBuscaTecla(event)" onblur="vpFecharBusca()">
+              <div id="vpSugestoes" class="lista-lojas-popup" role="listbox" aria-label="Produtos encontrados" onmousedown="event.preventDefault()"></div>
+            </div>
+            <div class="fld"><label for="vpQuantidade">Quantidade</label>
+              <input id="vpQuantidade" type="number" min="0.001" step="0.001" value="1" required oninput="vpAtualizarTotais()" onkeydown="vpItemTecla(event)">
+            </div>
+            <div class="fld"><label for="vpPreco">Preço aplicado (R$)</label>
+              <input id="vpPreco" type="number" min="0.0001" step="0.0001" required oninput="vpAtualizarTotais()" onkeydown="vpItemTecla(event)">
+            </div>
+            <button id="vpAdicionarBtn" class="filter-btn gc-primary" onclick="vpAdicionarItem()">Adicionar item</button>
+          </div>
+          <div class="tablewrap">
+            <table class="ledger">
+              <thead><tr>
+                <th>Código</th><th>Descrição</th><th>Un.</th><th>Quantidade</th>
+                <th>Preço padrão</th><th>Preço aplicado</th><th>Economia</th><th>Total</th><th>Ações</th>
+              </tr></thead>
+              <tbody id="vpItens"></tbody>
+            </table>
+          </div>
+          <div id="vpPrevia" role="status" hidden>Os totais incluem uma prévia do item. Confirme ou descarte o item antes de salvar.</div>
+          <div class="gc-grid vp-dados">
+            <div class="fld"><label for="vpEconomia">Economia nos produtos</label><input id="vpEconomia" readonly></div>
+            <div class="fld"><label for="vpSubtotal">Subtotal</label><input id="vpSubtotal" readonly></div>
+            <div class="fld"><label for="vpDesconto">Desconto geral (R$)</label><input id="vpDesconto" type="number" min="0" step="0.01" value="0" oninput="vpAtualizarTotais()"></div>
+            <div class="fld"><label for="vpTotal">Total da nota</label><input id="vpTotal" readonly></div>
+            <div class="fld gc-wide"><label for="vpObs">Observações da nota (visíveis ao cliente)</label><input id="vpObs" maxlength="500"></div>
+          </div>
+          <div class="vp-indicadores" aria-live="polite">
+            <div class="vp-indicador">
+              <div class="titulo">Markup (%)</div><strong class="valor" id="vpMarkup"></strong>
+              <div class="formula">Lucro bruto ÷ custo total × 100</div>
+            </div>
+            <div class="vp-indicador">
+              <div class="titulo">Margem bruta (%)</div><strong class="valor" id="vpMargemBruta"></strong>
+              <div class="formula">Lucro bruto ÷ produtos líquidos × 100</div>
+            </div>
+            <div class="vp-indicador">
+              <div class="titulo">Lucro bruto (R$)</div><strong class="valor" id="vpLucroBruto"></strong>
+              <div class="formula">Produtos após desconto − custo total</div>
+            </div>
+          </div>
+          <div class="rec-actions">
+            <button id="vpSalvar" class="filter-btn gc-primary" onclick="vpSalvarVenda()">Salvar venda</button>
+            <button id="vpCancelarVendaEdicao" class="filter-btn" onclick="vpDescartarVenda()">Limpar</button>
+            <span class="gc-muted">Indicadores após o desconto geral, sem a taxa de entrega.</span>
+          </div>
+        </section>
+      </fieldset>
     </div>
+
+    <div id="viewGerenciarVendas" class="gc-view" style="display:none;"></div>
+    <div id="viewClientesVendas" class="gc-view" style="display:none;"></div>
+    <div id="viewPrecosVendas" class="gc-view" style="display:none;"></div>
 
     <div id="viewTabelaPrecos" style="display:none;">
       <div class="rec-toolbar">
-        <div><h2 style="margin:0 0 4px;font-size:20px;color:#17233c;">Tabela de preços</h2><div class="rec-config-status">Cadastre somente os produtos que deseja comparar com a outra unidade. O custo nunca aparece no relatório externo.</div></div>
+        <div><h2 style="margin:0 0 4px;font-size:20px;color:#17233c;">Comparar preços entre lojas</h2><div class="rec-config-status">Cadastre somente os produtos que deseja comparar com a outra unidade. O custo nunca aparece no relatório externo.</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="filter-btn" onclick="alternarCategoriasTabelaPrecos()">⚙ Categorias</button><button class="addbtn" style="width:auto;" onclick="novoItemTabelaPrecos()">+ Novo produto</button></div>
       </div>
 
@@ -3826,10 +3936,15 @@
 <div id="peCarregamentoModal" class="modal-overlay" style="z-index:1100;"><div class="modal-box" style="max-width:480px;text-align:center;"><div style="width:48px;height:48px;border:5px solid #dfe7f3;border-top-color:#2457a6;border-radius:50%;margin:0 auto 16px;animation:spin 1s linear infinite;"></div><h2>Importando produtos</h2><p id="peCarregamentoTexto" class="modal-sub">Preparando importação…</p><div style="height:10px;background:#e8edf5;border-radius:999px;overflow:hidden;margin-top:18px;"><div id="peCarregamentoBarra" style="height:100%;width:0;background:#2457a6;transition:width .2s ease;"></div></div><p style="font-size:11px;color:var(--muted);margin-top:12px;">Não feche o sistema durante o processamento.</p></div></div>
 <div id="peExportModal" class="modal-overlay"><div class="modal-box" style="max-width:720px;"><button class="modal-close" onclick="peFecharExportacao()">✕</button><h2>Exportar produtos</h2><p class="modal-sub">Escolha a tabela e os produtos. O preço de custo nunca será incluído.</p><div class="rec-form-grid"><div class="fld"><label>Tabela de comparação</label><select id="peExportTabela" onchange="peAtualizarResumoExportacao()"><option value="atacado">Atacado</option><option value="revenda">Revenda</option><option value="especial">Especial</option></select></div><div class="fld"><label>Estoque</label><select id="peExportEstoque" onchange="peAtualizarResumoExportacao()"><option value="todos">Incluir todos os saldos</option><option value="com_estoque">Somente estoque de 1 ou mais</option></select></div><div class="fld rec-span-2"><label>Produtos</label><select id="peExportEscopo" onchange="peAlternarEscopoExportacao()"><option value="todos">Todos os produtos ativos</option><option value="letras">Selecionar letras iniciais</option></select></div></div><div id="peExportLetrasWrap" style="display:none;margin-top:14px;"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:8px;">Letras selecionadas</div><div id="peExportLetras" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:7px;"></div></div><div id="peExportResumo" style="margin-top:14px;padding:11px 13px;border-radius:8px;background:#f5f8fc;color:var(--muted);font-size:12px;"></div><div class="formerr" id="peExportErro"></div><div class="modal-actions"><button class="cancelbtn" onclick="peFecharExportacao()">Cancelar</button><button class="filter-btn" onclick="peExportarExcel()">📊 Excel</button><button class="addbtn" style="width:auto" onclick="peExportarPdf()">📄 PDF</button></div></div></div>
 <div id="combManualModal" class="modal-overlay" style="z-index:1030;"><div class="modal-box" style="max-width:680px;"><button class="modal-close" onclick="fecharFormularioManualComb()">✕</button><h2 id="combManualTitulo">Adicionar registro</h2><p class="modal-sub">O registro ficará disponível para vinculação manual na combinação.</p><input id="combManualId" type="hidden"><div class="rec-form-grid"><div id="combManualCompraCampos" style="display:contents;"><div class="fld rec-span-2"><label>Fornecedor *</label><input id="combManualFornecedor" maxlength="180"></div><div class="fld"><label>Nº da compra</label><input id="combManualNumCompra" maxlength="60"></div><div class="fld"><label>Nº NF</label><input id="combManualNumNf" maxlength="60"></div><div class="fld"><label>Emissão</label><input id="combManualEmissao" type="date"></div></div><div id="combManualPagamentoCampos" style="display:contents;"><div class="fld rec-span-2"><label>Descrição *</label><input id="combManualDescricao" maxlength="220"></div><div class="fld"><label>Data *</label><input id="combManualData" type="date"></div></div><div class="fld"><label>Valor (R$) *</label><input id="combManualValor" inputmode="decimal" placeholder="0,00"></div></div><div class="formerr" id="combManualErro"></div><div class="modal-actions"><button class="cancelbtn" onclick="fecharFormularioManualComb()">Cancelar</button><button class="addbtn" id="combManualSalvarBtn" style="width:auto" onclick="salvarFormularioManualComb()">Salvar</button></div></div></div>
-<div id="vpClientesModal" class="modal-overlay"><div class="modal-box" style="max-width:760px;"><button class="modal-close" onclick="vpFecharClientes()">✕</button><h2>Clientes e tabelas de preço</h2><div class="rec-form-grid"><div class="fld rec-span-2"><label>Nome *</label><input id="vpcNome"></div><div class="fld"><label>Documento</label><input id="vpcDocumento"></div><div class="fld"><label>Telefone</label><input id="vpcTelefone"></div><div class="fld"><label>Tabela</label><select id="vpcTabela"><option value="padrao">Padrão</option><option value="atacado">Atacado</option><option value="revenda">Revenda</option><option value="especial">Especial</option></select></div></div><div class="modal-actions"><button class="addbtn" style="width:auto" onclick="vpSalvarCliente()">Salvar cliente</button></div><div class="tablewrap" style="max-height:300px"><table class="ledger"><thead><tr><th>Nome</th><th>Documento</th><th>Telefone</th><th>Tabela</th><th></th></tr></thead><tbody id="vpcBody"></tbody></table></div></div></div>
 
 <script src="assets/vendor/tesseract/tesseract.min.js"></script>
-<script src="renderer.js"></script>
 <script src="assets/modulos/produtos-vendas.js"></script>
+<script src="assets/modulos/comercial.js"></script>
+<script src="assets/modulos/precos-vendas.js"></script>
+<script src="assets/modulos/clientes-vendas.js"></script>
+<script src="assets/modulos/venda-editor.js"></script>
+<script src="assets/modulos/gerenciar-vendas.js"></script>
+<script src="assets/modulos/documentos-vendas.js"></script>
+<script src="renderer.js"></script>
 </body>
 </html>

@@ -53,12 +53,13 @@ function lancamentosDaLoja(){
 let caixaIniciais = { loja1: 0, loja2: 0 };
 
 function trocarLoja(l){
+  if(l!==lojaAtual) gcLimparContexto();
   lojaAtual = l;
   try{ localStorage.setItem('lojaAtual', l); }catch(e){}
   const campoCodigoLoja = document.getElementById('codigoLojaModulo');
   if(campoCodigoLoja) campoCodigoLoja.value = l==='loja2' ? '02' : '01';
   const nomeLoja = document.getElementById('nomeLojaSelecionada');
-  if(nomeLoja) nomeLoja.textContent = l==='loja2' ? 'Loja 02' : 'Loja 01';
+  if(nomeLoja) nomeLoja.textContent = gcLoja(l);
   document.getElementById('caixaInicial').value = formatarCampoMoeda(caixaIniciais[l] || 0);
   render();
 
@@ -115,10 +116,7 @@ function trocarLoja(l){
   if(viewAtual === 'produtosEstoque'){
     abrirProdutosEstoque();
   }
-  if(viewAtual === 'novaVenda'){
-    vpLimparVenda();
-    abrirNovaVenda();
-  }
+  if(gcViews.includes(viewAtual)) gcAbrirView(viewAtual).catch(gcErro);
   if(viewAtual === 'fluxoCaixa'){
     sb.from('fluxo_caixa_contas').select('*').eq('loja', lojaAtual).order('ordem').order('nome').then(async ({data, error})=>{
       fluxoContasCache = error ? [] : (data || []);
@@ -473,7 +471,8 @@ const BACKUP_TABELAS = ['folhas_gerenciais',
   'fluxo_caixa_saldos','fluxo_caixa_lancamentos','caixa_diferencas','checklist_itens','checklist_execucoes','bh_registros',
   'bh_atestados','vendas_delivery','delivery_localizacoes','vendas_itens','metas_vendas_config','metas_vendas_dias','controle_estoque_mensal','estoque_inventarios','contagens_estoque',
   'contagens_estoque_itens','comb_pag_compras','comb_pag_pagamentos','pagamentos_caixa','pagamentos_caixa_memoria',
-  'recibos','contracheques','orcamentos','tabela_precos','tabela_precos_categorias','produtos_estoque','produtos_importacoes','clientes_vendas','vendas_produtos','vendas_produtos_itens','vendas_produtos_sequencias','agenda_lembretes','duvidas','manutencoes','manutencoes_arquivos','leituras_comprovantes','ocorrencias_entregas','ocorrencias_entregas_itens','historico_alteracoes'
+  'recibos','contracheques','orcamentos','tabela_precos','tabela_precos_categorias','produtos_estoque','produtos_importacoes',
+  'tabelas_vendas','precos_vendas','clientes_vendas','vendas_produtos','vendas_produtos_itens','pagamentos_vendas','vendas_produtos_sequencias','agenda_lembretes','duvidas','manutencoes','manutencoes_arquivos','leituras_comprovantes','ocorrencias_entregas','ocorrencias_entregas_itens','historico_alteracoes'
 ];
 const BACKUP_ARQUIVOS = [
   {tabela:'comprovantes',campo:'caminho_storage',bucket:'comprovantes'},
@@ -612,6 +611,7 @@ async function restaurarBackupSelecionado(){
 }
 
 const HISTORICO_TABELAS_NOMES={
+  tabelas_vendas:'Tabelas comerciais',precos_vendas:'Preços comerciais',pagamentos_vendas:'Recebimentos comerciais',
   configuracoes:'Configurações',recibos_configuracoes:'Dados da empresa',bh_funcionarios:'Colaboradores',bh_registros:'Banco de horas',bh_atestados:'Atestados',
   lancamentos:'Contas a pagar e receber',comprovantes:'Comprovantes',fluxo_caixa_contas:'Contas do fluxo de caixa',fluxo_caixa_saldos:'Saldos do fluxo de caixa',fluxo_caixa_lancamentos:'Fluxo de caixa',
   caixa_diferencas:'Diferença de caixa',checklist_itens:'Itens do checklist',checklist_execucoes:'Checklist',compras_empresas:'Empresas de compras',compras_marcas:'Marcas',fornecedores:'Fornecedores',
@@ -3249,7 +3249,7 @@ function exportarImagemMetaEquipe(){
   ctx.textAlign='center';ctx.fillStyle='#53647b';ctx.font='500 18px Arial';ctx.fillText('Vamos juntos alcançar nossa meta!',largura/2,1310);const link=document.createElement('a');link.href=canvas.toDataURL('image/png');link.download='meta-equipe-'+lojaAtual+'-'+mes+'.png';link.click();
 }
 
-const VIEWS = ['folha','checklist','duvidas','manutencao','agenda','contasPagar','despesasFixas','comprovantes','leituraComprovantes','diferencaCaixa','fluxoCaixa','pagamentos','pagamentoCaixa','contratos','vendasComCusto','metasVendas','vendasDelivery','orcamentos','tabelaPrecos','novaVenda','produtosEstoque','bancoHoras','compras','ocorrenciasEntregas','colaboradores','aniversarios','empresa','fornecedores','contasBancarias','inventario','controleEstoque','contagensEstoque','combinacaoPagamentos'];
+const VIEWS = ['folha','checklist','duvidas','manutencao','agenda','contasPagar','despesasFixas','comprovantes','leituraComprovantes','diferencaCaixa','fluxoCaixa','pagamentos','pagamentoCaixa','contratos','vendasComCusto','metasVendas','vendasDelivery','orcamentos','tabelaPrecos','novaVenda','gerenciarVendas','clientesVendas','precosVendas','produtosEstoque','bancoHoras','compras','ocorrenciasEntregas','colaboradores','aniversarios','empresa','fornecedores','contasBancarias','inventario','controleEstoque','contagensEstoque','combinacaoPagamentos'];
 let colabCarregado = false;
 const PARAMETROS_JANELA = new URLSearchParams(location.search);
 const EH_JANELA_MODULO = PARAMETROS_JANELA.get('janelaModulo')==='1';
@@ -3260,7 +3260,8 @@ const TITULOS_JANELAS = {folha:'Folha de pagamento',
   checklist:'Checklist',duvidas:'Dúvidas',manutencao:'Manutenção',agenda:'Agenda',contasPagar:'Contas a pagar',despesasFixas:'Despesas fixas',
   comprovantes:'Comprovantes',leituraComprovantes:'Leitura de Comprovantes',diferencaCaixa:'Diferença de Caixa',fluxoCaixa:'Fluxo de Caixa',
   pagamentos:'Pagamentos',pagamentoCaixa:'Pagamento no Caixa',combinacaoPagamentos:'Combinação de Pagamentos',contratos:'Contratos e Recibos',
-  vendasComCusto:'Vendas com Custo',metasVendas:'Metas de Vendas',vendasDelivery:'Vendas Delivery',orcamentos:'Orçamentos',tabelaPrecos:'Tabela de Preços',novaVenda:'Cadastrar Venda',produtosEstoque:'Produtos e Estoque',compras:'Compras',
+  vendasComCusto:'Vendas com Custo',metasVendas:'Metas de Vendas',vendasDelivery:'Vendas Delivery',orcamentos:'Orçamentos',tabelaPrecos:'Comparar Preços entre Lojas',novaVenda:'Cadastrar Venda',
+  gerenciarVendas:'Gerenciar Vendas',clientesVendas:'Clientes',precosVendas:'Tabelas de Preços',produtosEstoque:'Produtos e Estoque',compras:'Compras',
   inventario:'Inventário',controleEstoque:'Controle de Estoque',contagensEstoque:'Contagens de Estoque',ocorrenciasEntregas:'Ocorrências de Entregas',bancoHoras:'Banco de Horas',
   colaboradores:'Colaboradores',aniversarios:'Aniversários',empresa:'Empresa',fornecedores:'Fornecedores',contasBancarias:'Contas Bancárias'
 };
@@ -3294,13 +3295,14 @@ const CATEGORIA_POR_VIEW = {folha:'equipe',
   contasPagar:'financeiro', despesasFixas:'financeiro', comprovantes:'financeiro', leituraComprovantes:'financeiro',
   diferencaCaixa:'financeiro', fluxoCaixa:'financeiro', pagamentos:'financeiro',
   pagamentoCaixa:'financeiro', combinacaoPagamentos:'financeiro', contratos:'financeiro',
-  vendasComCusto:'vendas', metasVendas:'vendas', vendasDelivery:'vendas', orcamentos:'vendas', tabelaPrecos:'vendas', novaVenda:'vendas',
+  vendasComCusto:'vendas', metasVendas:'vendas', vendasDelivery:'vendas', orcamentos:'vendas', tabelaPrecos:'comprasEstoque', novaVenda:'vendas',
+  gerenciarVendas:'vendas', clientesVendas:'vendas', precosVendas:'vendas',
   compras:'comprasEstoque', produtosEstoque:'comprasEstoque', inventario:'comprasEstoque', controleEstoque:'comprasEstoque', contagensEstoque:'comprasEstoque', ocorrenciasEntregas:'comprasEstoque',
   bancoHoras:'equipe', colaboradores:'equipe', aniversarios:'equipe',
   empresa:'cadastros', fornecedores:'cadastros', contasBancarias:'cadastros',
   checklist:'checklist', duvidas:'duvidas', manutencao:'manutencao', agenda:'agenda'
 };
-const VIEW_IDS = {folha:'viewFolha', checklist:'viewChecklist', duvidas:'viewDuvidas', manutencao:'viewManutencao', agenda:'viewAgenda', contasPagar:'viewContasPagar', despesasFixas:'viewDespesasFixas', comprovantes:'viewComprovantes', leituraComprovantes:'viewLeituraComprovantes', diferencaCaixa:'viewDiferencaCaixa', fluxoCaixa:'viewFluxoCaixa', pagamentos:'viewPagamentos', pagamentoCaixa:'viewPagamentoCaixa', contratos:'viewContratos', vendasComCusto:'viewVendasComCusto', metasVendas:'viewMetasVendas', vendasDelivery:'viewVendasDelivery', orcamentos:'viewOrcamentos', tabelaPrecos:'viewTabelaPrecos', novaVenda:'viewNovaVenda', produtosEstoque:'viewProdutosEstoque', bancoHoras:'viewBancoHoras', compras:'viewCompras', ocorrenciasEntregas:'viewOcorrenciasEntregas', colaboradores:'viewColaboradores', aniversarios:'viewAniversarios', empresa:'viewEmpresa', fornecedores:'viewFornecedores', contasBancarias:'viewContasBancarias', inventario:'viewInventario', controleEstoque:'viewControleEstoque', contagensEstoque:'viewContagensEstoque', combinacaoPagamentos:'viewCombinacaoPagamentos' };
+const VIEW_IDS = {folha:'viewFolha', checklist:'viewChecklist', duvidas:'viewDuvidas', manutencao:'viewManutencao', agenda:'viewAgenda', contasPagar:'viewContasPagar', despesasFixas:'viewDespesasFixas', comprovantes:'viewComprovantes', leituraComprovantes:'viewLeituraComprovantes', diferencaCaixa:'viewDiferencaCaixa', fluxoCaixa:'viewFluxoCaixa', pagamentos:'viewPagamentos', pagamentoCaixa:'viewPagamentoCaixa', contratos:'viewContratos', vendasComCusto:'viewVendasComCusto', metasVendas:'viewMetasVendas', vendasDelivery:'viewVendasDelivery', orcamentos:'viewOrcamentos', tabelaPrecos:'viewTabelaPrecos', novaVenda:'viewNovaVenda', gerenciarVendas:'viewGerenciarVendas', clientesVendas:'viewClientesVendas', precosVendas:'viewPrecosVendas', produtosEstoque:'viewProdutosEstoque', bancoHoras:'viewBancoHoras', compras:'viewCompras', ocorrenciasEntregas:'viewOcorrenciasEntregas', colaboradores:'viewColaboradores', aniversarios:'viewAniversarios', empresa:'viewEmpresa', fornecedores:'viewFornecedores', contasBancarias:'viewContasBancarias', inventario:'viewInventario', controleEstoque:'viewControleEstoque', contagensEstoque:'viewContagensEstoque', combinacaoPagamentos:'viewCombinacaoPagamentos' };
 
 let categoriaMenuAberta = null;
 
@@ -3347,12 +3349,13 @@ function fecharMenuModulos(view){
 
 async function mudarViewPrincipal(view){
   viewAtual = view;
+  if(EH_JANELA_MODULO && gcViews.includes(view)) document.title=TITULOS_JANELAS[view]+' — Ranchão Bebidas';
   fecharMenuModulos(view);
   const barraContexto = document.getElementById('moduleContextBar');
   barraContexto.style.display = (view==='duvidas'||view==='agenda') ? 'none' : 'flex';
   if(view!=='duvidas'&&view!=='agenda'){
     document.getElementById('codigoLojaModulo').value = lojaAtual==='loja2' ? '02' : '01';
-    document.getElementById('nomeLojaSelecionada').textContent = lojaAtual==='loja2' ? 'Loja 02' : 'Loja 01';
+    document.getElementById('nomeLojaSelecionada').textContent = gcLoja(lojaAtual);
   }
 
   VIEWS.forEach(v=>{
@@ -3402,8 +3405,8 @@ async function mudarViewPrincipal(view){
     await abrirTabelaPrecos();
   }else if(view==='produtosEstoque'){
     await abrirProdutosEstoque();
-  }else if(view==='novaVenda'){
-    await abrirNovaVenda();
+  }else if(gcViews.includes(view)){
+    await gcAbrirView(view).catch(gcErro);
   }else if(view==='agenda'){
     await abrirAgenda();
   }else if(view==='bancoHoras'){
@@ -13746,6 +13749,7 @@ async function aplicarSessao(session, opts){
     await abrirModuloInicialDaJanela();
     if(!EH_JANELA_MODULO)agendarCentralNotificacoes();
   }else{
+    gcLimparContexto();
     clearTimeout(timerPopupAniversario);
     clearTimeout(timerPopupAgenda);
     clearTimeout(timerCentralNotificacoes);
