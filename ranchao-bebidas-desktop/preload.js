@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('ranchaoDesktop', {
   baixarAtualizacao: () => ipcRenderer.invoke('atualizacao:baixar'),
   instalarAtualizacao: () => ipcRenderer.invoke('atualizacao:instalar'),
   abrirModulo: (view, tipo) => ipcRenderer.invoke('janela:abrir-modulo', { view, tipo }),
+  imprimirVenda: paginas => ipcRenderer.invoke('venda:imprimir', paginas),
   focarPrincipal: () => ipcRenderer.invoke('janela:focar-principal'),
   geocodificarEndereco: endereco => ipcRenderer.invoke('mapa:geocodificar-endereco', { endereco }),
   aoMudarAtualizacao: callback => {
