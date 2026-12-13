@@ -67,6 +67,7 @@ function trocarLoja(l){
   bhRegistros = [];
   document.getElementById('bhSemFuncionario').style.display = 'block';
   document.getElementById('bhConteudo').style.display = 'none';
+  if(viewAtual === 'folha') fpCarregar();
   if(viewAtual === 'bancoHoras'){
     carregarFuncionarios();
   }
@@ -466,7 +467,7 @@ function toggleMenuPerfil(){
   document.getElementById('perfilMenu').classList.toggle('open');
 }
 
-const BACKUP_TABELAS = [
+const BACKUP_TABELAS = ['folhas_gerenciais',
   'configuracoes','recibos_configuracoes','bh_funcionarios','compras_empresas','compras_marcas','fornecedores','compras_produtos',
   'pagamentos','pagamentos_caixa_tipos','despesas_fixas','despesas_fixas_puladas','lancamentos','comprovantes','fluxo_caixa_contas',
   'fluxo_caixa_saldos','fluxo_caixa_lancamentos','caixa_diferencas','checklist_itens','checklist_execucoes','bh_registros',
@@ -3248,14 +3249,14 @@ function exportarImagemMetaEquipe(){
   ctx.textAlign='center';ctx.fillStyle='#53647b';ctx.font='500 18px Arial';ctx.fillText('Vamos juntos alcançar nossa meta!',largura/2,1310);const link=document.createElement('a');link.href=canvas.toDataURL('image/png');link.download='meta-equipe-'+lojaAtual+'-'+mes+'.png';link.click();
 }
 
-const VIEWS = ['checklist','duvidas','manutencao','agenda','contasPagar','despesasFixas','comprovantes','leituraComprovantes','diferencaCaixa','fluxoCaixa','pagamentos','pagamentoCaixa','contratos','vendasComCusto','metasVendas','vendasDelivery','orcamentos','tabelaPrecos','novaVenda','produtosEstoque','bancoHoras','compras','ocorrenciasEntregas','colaboradores','aniversarios','empresa','fornecedores','contasBancarias','inventario','controleEstoque','contagensEstoque','combinacaoPagamentos'];
+const VIEWS = ['folha','checklist','duvidas','manutencao','agenda','contasPagar','despesasFixas','comprovantes','leituraComprovantes','diferencaCaixa','fluxoCaixa','pagamentos','pagamentoCaixa','contratos','vendasComCusto','metasVendas','vendasDelivery','orcamentos','tabelaPrecos','novaVenda','produtosEstoque','bancoHoras','compras','ocorrenciasEntregas','colaboradores','aniversarios','empresa','fornecedores','contasBancarias','inventario','controleEstoque','contagensEstoque','combinacaoPagamentos'];
 let colabCarregado = false;
 const PARAMETROS_JANELA = new URLSearchParams(location.search);
 const EH_JANELA_MODULO = PARAMETROS_JANELA.get('janelaModulo')==='1';
 let moduloInicialDaJanelaAberto = false;
 if(EH_JANELA_MODULO) document.body.classList.add('module-window');
 
-const TITULOS_JANELAS = {
+const TITULOS_JANELAS = {folha:'Folha de pagamento',
   checklist:'Checklist',duvidas:'Dúvidas',manutencao:'Manutenção',agenda:'Agenda',contasPagar:'Contas a pagar',despesasFixas:'Despesas fixas',
   comprovantes:'Comprovantes',leituraComprovantes:'Leitura de Comprovantes',diferencaCaixa:'Diferença de Caixa',fluxoCaixa:'Fluxo de Caixa',
   pagamentos:'Pagamentos',pagamentoCaixa:'Pagamento no Caixa',combinacaoPagamentos:'Combinação de Pagamentos',contratos:'Contratos e Recibos',
@@ -3289,7 +3290,7 @@ document.addEventListener('click',event=>{
   abrirModuloEmJanela(botao.dataset.view,botao.dataset.manutencaoTipo||'');
 },true);
 
-const CATEGORIA_POR_VIEW = {
+const CATEGORIA_POR_VIEW = {folha:'equipe',
   contasPagar:'financeiro', despesasFixas:'financeiro', comprovantes:'financeiro', leituraComprovantes:'financeiro',
   diferencaCaixa:'financeiro', fluxoCaixa:'financeiro', pagamentos:'financeiro',
   pagamentoCaixa:'financeiro', combinacaoPagamentos:'financeiro', contratos:'financeiro',
@@ -3299,7 +3300,7 @@ const CATEGORIA_POR_VIEW = {
   empresa:'cadastros', fornecedores:'cadastros', contasBancarias:'cadastros',
   checklist:'checklist', duvidas:'duvidas', manutencao:'manutencao', agenda:'agenda'
 };
-const VIEW_IDS = { checklist:'viewChecklist', duvidas:'viewDuvidas', manutencao:'viewManutencao', agenda:'viewAgenda', contasPagar:'viewContasPagar', despesasFixas:'viewDespesasFixas', comprovantes:'viewComprovantes', leituraComprovantes:'viewLeituraComprovantes', diferencaCaixa:'viewDiferencaCaixa', fluxoCaixa:'viewFluxoCaixa', pagamentos:'viewPagamentos', pagamentoCaixa:'viewPagamentoCaixa', contratos:'viewContratos', vendasComCusto:'viewVendasComCusto', metasVendas:'viewMetasVendas', vendasDelivery:'viewVendasDelivery', orcamentos:'viewOrcamentos', tabelaPrecos:'viewTabelaPrecos', novaVenda:'viewNovaVenda', produtosEstoque:'viewProdutosEstoque', bancoHoras:'viewBancoHoras', compras:'viewCompras', ocorrenciasEntregas:'viewOcorrenciasEntregas', colaboradores:'viewColaboradores', aniversarios:'viewAniversarios', empresa:'viewEmpresa', fornecedores:'viewFornecedores', contasBancarias:'viewContasBancarias', inventario:'viewInventario', controleEstoque:'viewControleEstoque', contagensEstoque:'viewContagensEstoque', combinacaoPagamentos:'viewCombinacaoPagamentos' };
+const VIEW_IDS = {folha:'viewFolha', checklist:'viewChecklist', duvidas:'viewDuvidas', manutencao:'viewManutencao', agenda:'viewAgenda', contasPagar:'viewContasPagar', despesasFixas:'viewDespesasFixas', comprovantes:'viewComprovantes', leituraComprovantes:'viewLeituraComprovantes', diferencaCaixa:'viewDiferencaCaixa', fluxoCaixa:'viewFluxoCaixa', pagamentos:'viewPagamentos', pagamentoCaixa:'viewPagamentoCaixa', contratos:'viewContratos', vendasComCusto:'viewVendasComCusto', metasVendas:'viewMetasVendas', vendasDelivery:'viewVendasDelivery', orcamentos:'viewOrcamentos', tabelaPrecos:'viewTabelaPrecos', novaVenda:'viewNovaVenda', produtosEstoque:'viewProdutosEstoque', bancoHoras:'viewBancoHoras', compras:'viewCompras', ocorrenciasEntregas:'viewOcorrenciasEntregas', colaboradores:'viewColaboradores', aniversarios:'viewAniversarios', empresa:'viewEmpresa', fornecedores:'viewFornecedores', contasBancarias:'viewContasBancarias', inventario:'viewInventario', controleEstoque:'viewControleEstoque', contagensEstoque:'viewContagensEstoque', combinacaoPagamentos:'viewCombinacaoPagamentos' };
 
 let categoriaMenuAberta = null;
 
@@ -3360,7 +3361,7 @@ async function mudarViewPrincipal(view){
 
   document.querySelectorAll('.top-module-btn').forEach(b=>b.classList.toggle('active', b.dataset.view===view));
 
-  if(view==='despesasFixas'){
+  if(view==='folha'){ await fpCarregar(); }else if(view==='despesasFixas'){
     await abrirFixas();
   }else if(view==='comprovantes'){
     await abrirComprovantes();
@@ -13861,3 +13862,38 @@ if('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker não registrado:', e));
   });
 }
+
+/* Folha gerencial — isolada do financeiro */
+const FP_CAMPOS=['Salário','Periculosidade','DSR','Adicional noturno','Feriados','Salário-família','Complemento','Bonificação','Meta','Meta individual','13º salário','Acerto trabalhista','Férias','INSS','Convênio','Vale','Outros descontos'];
+let fp={linhas:[],fechada:false},fpAnterior=null,fpContexto='',fpOcupado=false,fpSujo=false,fpSeq=0;
+const fpEl=id=>document.getElementById(id);
+const fpCent=v=>Math.max(0,Math.round((Number(v)||0)*100));
+const fpTot=l=>l.valores.reduce((a,v,i)=>a+(i<13?1:-1)*fpCent(v),0)/100;
+const fpTotal=ls=>ls.reduce((a,l)=>a+Math.round(fpTot(l)*100),0)/100;
+function fpMesAnterior(m){const [a,b]=m.split('-').map(Number);return `${b===1?a-1:a}-${String(b===1?12:b-1).padStart(2,'0')}`;}
+function fpPronto(){return !fpOcupado&&fpContexto===lojaAtual+'|'+fpEl('fpMes').value;}
+async function fpCarregar(){
+ const el=fpEl('fpMes');if(!el.value)el.value=mesAtualPadrao();const loja=lojaAtual,mes=el.value,seq=++fpSeq;
+ if(fpSujo&&!confirm('Descartar alterações não salvas da folha anterior?')){if(fpContexto.split('|')[0]===loja){el.value=fpContexto.split('|')[1];return;} alert('A folha anterior não foi salva. Retorne à loja anterior para recuperar os dados.');return;}
+ fpContexto='';fpOcupado=true;fpEl('fpStatus').textContent='Carregando…';fpEl('fpTabela').innerHTML='';fpEl('fpResumo').textContent='';
+ const {data,error}=await sb.from('folhas_gerenciais').select('*').eq('loja',loja).in('mes',[mes,fpMesAnterior(mes)]);
+ if(seq!==fpSeq)return;fpOcupado=false;if(error){fpEl('fpStatus').textContent='Erro ao carregar folha: '+error.message;return;}
+ fp=data.find(x=>x.mes===mes)||{linhas:[],fechada:false};fpAnterior=data.find(x=>x.mes===fpMesAnterior(mes))||null;fpContexto=loja+'|'+mes;fpSujo=false;fpRender();
+}
+function fpRender(){const dis=fp.fechada?' disabled':'';const cell='style="padding:5px;border:1px solid var(--line);text-align:right"';
+ fpEl('fpStatus').textContent=fp.fechada?'Folha fechada':fpSujo?'Alterações não salvas':'Folha aberta';fpEl('fpSalvar').disabled=fp.fechada;fpEl('fpFechar').textContent=fp.fechada?'Reabrir folha':'Fechar folha';
+ fpEl('fpTabela').innerHTML='<thead><tr><th>Nome</th><th>Função</th>'+FP_CAMPOS.map((c,i)=>`<th ${cell} title="${c}" style="color:${i>=13?'#a33':'inherit'}">${c}</th>`).join('')+'<th>Total líquido</th><th>Ações</th></tr></thead><tbody>'+fp.linhas.map((l,i)=>`<tr><td ${cell}><input style="width:180px" value="${escapeHtml(l.nome)}" onchange="fpTexto(${i},'nome',this.value)"${dis}></td><td ${cell}><input style="width:120px" value="${escapeHtml(l.cargo||'')}" onchange="fpTexto(${i},'cargo',this.value)"${dis}></td>${l.valores.map((v,j)=>`<td ${cell}><input type="number" min="0" step="0.01" style="width:88px;text-align:right" value="${v||''}" data-fpr="${i}" data-fpc="${j}" oninput="fpValor(${i},${j},this.value)" onkeydown="fpTecla(event,${i},${j})"${dis}></td>`).join('')}<td ${cell} id="fpTotal${i}">${brl(fpTot(l))}</td><td><button class="iconbtn" onclick="fpHolerite(${i})" title="Contracheque">▤</button><button class="iconbtn" title="Calcular periculosidade 30%" onclick="fpPeric(${i})"${dis}>30%</button><button class="iconbtn del" onclick="fpExcluir(${i})"${dis}>✕</button></td></tr>`).join('')+'</tbody><tfoot><tr><th colspan="2">TOTAIS</th>'+FP_CAMPOS.map((_,i)=>`<th ${cell} id="fpCol${i}"></th>`).join('')+'<th id="fpLiquido"></th><th></th></tr></tfoot>';fpResumo();}
+function fpResumo(){const sums=FP_CAMPOS.map((_,i)=>fp.linhas.reduce((a,l)=>a+fpCent(l.valores[i]),0)/100);sums.forEach((v,i)=>fpEl('fpCol'+i).textContent=brl(v));const bruto=sums.slice(0,13).reduce((a,b)=>a+b,0),desc=sums.slice(13).reduce((a,b)=>a+b,0),liq=fpTotal(fp.linhas);fpEl('fpLiquido').textContent=brl(liq);const ant=fpAnterior?fpTotal(fpAnterior.linhas):null;fpEl('fpResumo').textContent=`Salários: ${brl(sums[0])} | Adicionais: ${brl(bruto-sums[0]-sums[7]-sums[8]-sums[9])} | Bonificações: ${brl(sums[7])} | Meta: ${brl(sums[8])} | Meta individual: ${brl(sums[9])} | Bruto: ${brl(bruto)} | Descontos: ${brl(desc)} | Líquido: ${brl(liq)}`+(ant===null?' | Sem folha anterior':` | Variação: ${brl(liq-ant)} (${ant?((liq-ant)/ant*100).toFixed(2)+'%':'—'})`);}
+function fpMudou(){fpSujo=true;fpEl('fpStatus').textContent='Alterações não salvas';}
+function fpTexto(i,k,v){if(fpPronto()&&!fp.fechada){fp.linhas[i][k]=v.trim();fpMudou();}}
+function fpValor(i,j,v){if(!fpPronto()||fp.fechada)return;fp.linhas[i].valores[j]=fpCent(v)/100;fpEl('fpTotal'+i).textContent=brl(fpTot(fp.linhas[i]));fpMudou();fpResumo();}
+function fpTecla(e,i,j){let r=i,c=j;if(e.key==='Enter'||e.key==='ArrowRight')c++;else if(e.key==='ArrowLeft')c--;else if(e.key==='ArrowDown')r++;else if(e.key==='ArrowUp')r--;else return;if(c>=FP_CAMPOS.length){c=0;r++;}if(c<0){c=FP_CAMPOS.length-1;r--;}const x=document.querySelector(`[data-fpr="${r}"][data-fpc="${c}"]`);if(x){e.preventDefault();x.focus();x.select();}}
+async function fpImportar(copiar){if(!fpPronto()||fp.fechada)return;const ctx=fpContexto;const {data,error}=await sb.from('bh_funcionarios').select('*').eq('loja',lojaAtual).order('nome');if(error)return alert(error.message);if(ctx!==fpContexto||!fpPronto()||fp.fechada)return;const ativos=data.filter(f=>f.ativo!==false);if(copiar&&!fpAnterior)return alert('Não existe folha no mês anterior.');for(const f of ativos){if(fp.linhas.some(l=>String(l.funcionario_id)===String(f.id)))continue;const anterior=copiar&&fpAnterior.linhas.find(l=>String(l.funcionario_id)===String(f.id));const valores=FP_CAMPOS.map(()=>0);if(anterior){valores[0]=anterior.valores[0];valores[1]=anterior.valores[1];}fp.linhas.push({funcionario_id:f.id,nome:f.nome,cargo:f.cargo||'',cpf:f.cpf||'',admissao:f.data_admissao||'',valores});}if(copiar)for(const l of fpAnterior.linhas.filter(l=>!l.funcionario_id)){if(!fp.linhas.some(x=>!x.funcionario_id&&x.nome===l.nome))fp.linhas.push({...l,valores:FP_CAMPOS.map((_,i)=>i===0?l.valores[0]:0)});}fpMudou();fpRender();}
+function fpAvulso(){if(!fpPronto()||fp.fechada)return;fp.linhas.push({nome:'AVULSO',cargo:'',valores:FP_CAMPOS.map(()=>0)});fpMudou();fpRender();}
+function fpExcluir(i){if(fpPronto()&&!fp.fechada&&confirm('Excluir este lançamento da folha?')){fp.linhas.splice(i,1);fpMudou();fpRender();}}
+async function fpSalvar(fechada=fp.fechada){if(!fpPronto())return false;if(fp.linhas.some(l=>!l.nome.trim())){alert('Preencha todos os nomes.');return false;}const [loja,mes]=fpContexto.split('|'),ctx=fpContexto;fpOcupado=true;const {data:auth,error:authError}=await sb.auth.getUser();if(authError||!auth?.user){fpOcupado=false;alert('Sessão inválida.');return false;}const {data,error}=await sb.from('folhas_gerenciais').upsert({usuario_id:auth.user.id,loja,mes,linhas:fp.linhas,fechada},{onConflict:'usuario_id,loja,mes'}).select().single();fpOcupado=false;if(error){alert('Erro ao salvar: '+error.message);return false;}if(ctx===fpContexto){fp=data;fpSujo=false;fpRender();}return true;}
+async function fpFechar(){if(fpPronto()&&confirm(fp.fechada?'Reabrir esta folha?':'Salvar e fechar esta folha?'))await fpSalvar(!fp.fechada);}
+function fpExportar(pdf){if(!fpPronto())return;const head=['Nome','Função',...FP_CAMPOS,'Líquido'],rows=fp.linhas.map(l=>[l.nome,l.cargo,...l.valores,fpTot(l)]);rows.push(['TOTAIS','',...FP_CAMPOS.map((_,i)=>fp.linhas.reduce((a,l)=>a+fpCent(l.valores[i]),0)/100),fpTotal(fp.linhas)]);const nome='Folha-'+fpContexto.replace('|','-');if(pdf){const doc=new window.jspdf.jsPDF({orientation:'landscape',format:'a3'});doc.text(nome,14,15);doc.autoTable({startY:20,head:[head],body:rows.map(r=>r.map((v,i)=>i>1?brl(v):v)),styles:{fontSize:6,cellPadding:1},theme:'grid'});doc.save(nome+'.pdf');}else{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([head,...rows]),'Folha');XLSX.writeFile(wb,nome+'.xlsx');}}
+async function fpHolerite(i){if(!fpPronto())return;const l=fp.linhas[i],mes=fpEl('fpMes').value;if(!l.funcionario_id)return alert('Contracheque disponível apenas para colaboradores cadastrados.');if(!confirm('Abrir contracheque com os valores desta folha?'))return;await mudarViewPrincipal('contratos');mudarAbaContratos('contracheques');fpEl('hol_competencia').value=mes;fpEl('hol_funcionario').value=l.nome;fpEl('hol_cpf').value=l.cpf||'';fpEl('hol_cargo').value=l.cargo||'';fpEl('hol_admissao').value=l.admissao||'';fpEl('hol_salario_base').value=l.valores[0];const dias=diasNoMesContracheque();contrachequeProventos=FP_CAMPOS.slice(0,13).map((descricao,j)=>({descricao:j===0?'Salário-base':descricao,valor:l.valores[j],valor_integral:l.valores[j],dias,dias_mes:dias,fixo:j===0})).filter((x,j)=>j===0||x.valor>0);contrachequeDescontos=FP_CAMPOS.slice(13).map((descricao,j)=>({descricao,valor:l.valores[j+13]})).filter(x=>x.valor>0);renderLinhasContracheque();}
+
+function fpPeric(i){if(fpPronto()&&!fp.fechada){fpValor(i,1,fp.linhas[i].valores[0]*0.3);fpRender();}}
