@@ -1,0 +1,5 @@
+Versão 1.2.77 — impressão direta em Cadastrar Venda.
+Base: pacote 1.2.76; instale essa versão primeiro caso ainda não tenha instalado.
+Substitua os arquivos mantendo os caminhos, na raiz e em ranchao-bebidas-desktop/.
+Não há SQL novo. Execute o workflow com 1.2.77.
+Teste no Windows: abra uma venda, clique na impressora, confira páginas, cancele e teste novamente. PDF e Excel permanecem disponíveis.

@@ -5,7 +5,7 @@ const { pathToFileURL } = require('url');
 
 const PAGINA_INICIAL = path.join(__dirname, 'index.html');
 const URL_INICIAL = pathToFileURL(PAGINA_INICIAL).href;
-app.userAgentFallback = 'RanchaoBebidasERP/1.2.75 Electron/' + process.versions.electron;
+app.userAgentFallback = 'RanchaoBebidasERP/1.2.77 Electron/' + process.versions.electron;
 let janelaPrincipal = null;
 const janelasModulos = new Map();
 let estadoAtualizacao = { tipo: 'inicial', mensagem: 'Pronto para verificar atualizações.', versaoAtual: app.getVersion() };
@@ -14,7 +14,7 @@ let ultimaConsultaGeografica = 0;
 const MODULOS_PERMITIDOS = new Set([
   'checklist','duvidas','manutencao','agenda','contasPagar','despesasFixas','comprovantes','leituraComprovantes',
   'diferencaCaixa','fluxoCaixa','pagamentos','pagamentoCaixa','contratos','vendasComCusto','metasVendas','vendasDelivery',
-  'orcamentos','tabelaPrecos','novaVenda','bancoHoras','compras','produtosEstoque','colaboradores','aniversarios','empresa','fornecedores','contasBancarias',
+  'folha','orcamentos','tabelaPrecos','novaVenda','bancoHoras','compras','produtosEstoque','colaboradores','aniversarios','empresa','fornecedores','contasBancarias',
   'inventario','controleEstoque','contagensEstoque','ocorrenciasEntregas','combinacaoPagamentos'
 ]);
 const TITULOS_MODULOS = {
@@ -24,7 +24,7 @@ const TITULOS_MODULOS = {
   combinacaoPagamentos:'Combinação de Pagamentos',contratos:'Contratos e Recibos',vendasComCusto:'Vendas com Custo',metasVendas:'Metas de Vendas',
   vendasDelivery:'Vendas Delivery',orcamentos:'Orçamentos',tabelaPrecos:'Tabela de Preços',novaVenda:'Cadastrar Venda',produtosEstoque:'Produtos e Estoque',compras:'Compras',
   inventario:'Inventário',controleEstoque:'Controle de Estoque',contagensEstoque:'Contagens de Estoque',ocorrenciasEntregas:'Ocorrências de Entregas',
-  bancoHoras:'Banco de Horas',colaboradores:'Colaboradores',aniversarios:'Aniversários',empresa:'Empresa',fornecedores:'Fornecedores',
+  folha:'Folha de pagamento',bancoHoras:'Banco de Horas',colaboradores:'Colaboradores',aniversarios:'Aniversários',empresa:'Empresa',fornecedores:'Fornecedores',
   contasBancarias:'Contas Bancárias'
 };
 
@@ -111,6 +111,20 @@ app.setAppUserModelId('br.com.ranchao.bebidas');
 
 app.whenReady().then(() => {
   configurarAtualizacoes();
+  ipcMain.handle('venda:imprimir', async (evento,paginas)=>{
+    const origem=BrowserWindow.fromWebContents(evento.sender);
+    if(!origem||origem.isDestroyed()||![janelaPrincipal,...janelasModulos.values()].includes(origem))return {ok:false,erro:'Janela inválida.'};
+    if(!Array.isArray(paginas)||!paginas.length||paginas.length>50||paginas.some(p=>typeof p!=='string'||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(p))||paginas.reduce((n,p)=>n+p.length,0)>40000000)return {ok:false,erro:'Documento inválido ou muito grande.'};
+    let janela;
+    try{
+      janela=new BrowserWindow({show:false,parent:origem,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
+      janela.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+      janela.webContents.on('will-navigate',e=>e.preventDefault());
+      const html='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>@page{size:A4;margin:0}html,body{margin:0;padding:0}img{display:block;width:209mm;height:296mm;object-fit:contain;break-after:page}img:last-child{break-after:auto}</style></head><body>'+paginas.map(p=>'<img src="'+p+'">').join('')+'</body></html>';
+      await janela.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
+      return await new Promise(resolve=>janela.webContents.print({silent:false,printBackground:true,pageSize:'A4',margins:{marginType:'none'}},(ok,motivo)=>resolve({ok,cancelado:!ok&&/cancel/i.test(motivo||''),erro:motivo||''})));
+    }catch(e){return {ok:false,erro:e.message};}finally{if(janela&&!janela.isDestroyed())janela.destroy();}
+  });
   ipcMain.handle('janela:abrir-modulo',(_evento,dados={})=>abrirJanelaModulo(String(dados.view||''),String(dados.tipo||'')));
   ipcMain.handle('janela:focar-principal',()=>{if(janelaPrincipal&&!janelaPrincipal.isDestroyed()){if(janelaPrincipal.isMinimized())janelaPrincipal.restore();janelaPrincipal.show();janelaPrincipal.focus();return true;}criarJanela(true);return true;});
   ipcMain.handle('mapa:geocodificar-endereco',async (_evento,dados={})=>{
