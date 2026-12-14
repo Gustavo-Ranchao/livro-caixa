@@ -2,25 +2,18 @@
 
 Esta atualização é para validação em `desenvolvimento-gestao-comercial`. A base conferida foi a versão 1.2.78 da `main` (`8bb6fce`) mais as alterações de rentabilidade até `5e9576a`. As mudanças de banco estão em `2b49638` e as do aplicativo em `cf0ee21`. A versão de publicação não foi incrementada.
 
-## Atualizar o projeto
+## Enviar os arquivos pelo site do GitHub
 
-Escolha uma das duas formas de obter o código. A etapa do banco é necessária em ambos os casos.
+O ZIP atualiza uma cópia existente do repositório. Ele pode ser usado sobre a versão 1.2.78 (`8bb6fce`), sobre os ajustes de rentabilidade (`5e9576a`) ou sobre a ramificação de desenvolvimento que já recebeu a gestão comercial. Se a ramificação já tiver esta atualização, guarde o ZIP como cópia. Não é preciso enviar os mesmos arquivos novamente.
 
-* **Pelo Git**, use a ramificação `desenvolvimento-gestao-comercial`. Ela já contém o código sincronizado. Pule a preparação do ZIP.
-* **Pelo ZIP**, use uma cópia separada do projeto existente a partir de `8bb6fce` ou `5e9576a`. O pacote é incremental. Mantenha as bibliotecas, os demais arquivos e a configuração que já estão no projeto.
+1. Extraia **Ranchao-Gestao-Comercial.zip** em uma pasta vazia.
+2. No GitHub, abra **Gustavo-Ranchao/livro-caixa** e selecione **desenvolvimento-gestao-comercial**. Fique na raiz do projeto, onde aparece o arquivo `index.html`.
+3. Clique em **Add file → Upload files**. Abra a pasta extraída, selecione **todo o conteúdo de dentro dela** e arraste para a área de envio. Mantenha as pastas e seus nomes. Não envie o ZIP nem a pasta que o contém.
+4. Confira se a lista inclui `index.html`, `assets/modulos`, `scripts`, `ranchao-bebidas-desktop/index.html`, os arquivos internos do desktop e `supabase/migrations`. Confirme o destino de desenvolvimento antes de clicar em **Commit changes**. Mantenha a `main` e a release sem alterações até a validação.
 
-### Preparar o ZIP sem distribuir chaves
+Os dois arquivos `renderer.js` já existentes no repositório são preservados, com as configurações de conexão de cada instalação. A integração incluída no pacote reconhece as versões anteriores. Não há etapa de preparação no terminal, instalação de dependências ou alteração manual de chaves para enviar os arquivos.
 
-1. Extraia o ZIP em uma pasta vazia **fora** da pasta do projeto. Não copie os arquivos brutos sobre o projeto. Os dois `renderer.js` do pacote têm a configuração de conexão removida.
-2. Com Node.js 22 ou posterior, abra o terminal na pasta extraída e execute o comando abaixo, substituindo o caminho pelo da cópia atual do repositório.
-
-   ```sh
-   node preparar.cjs "C:/Projetos/livro-caixa"
-   ```
-
-3. O preparador verifica os arquivos e cria uma pasta nova `pronto` ao lado de `preparar.cjs`. Ele reutiliza as duas linhas públicas de conexão de cada `renderer.js` do projeto local. Recusa credenciais privadas ou configurações divergentes. Não imprime chaves, não altera a origem, não acessa a rede e não executa SQL.
-4. Depois de testar a migração em uma base de validação, copie **o conteúdo de `pronto`** para a raiz da cópia de desenvolvimento. Mescle as pastas, inclusive `assets/modulos` e `ranchao-bebidas-desktop`. Mantenha os arquivos existentes que não constam do pacote. Se houver alterações locais nesses arquivos, faça a conciliação pelo Git antes de substituir.
-5. Se precisar repetir a preparação, extraia em outra pasta vazia. Não redistribua a pasta preparada com a sua configuração.
+**Enviar os arquivos ao GitHub não executa o SQL.** Antes de usar as novas telas para gravar dados, prepare o banco de validação conforme a próxima seção. Uma ramificação do GitHub por si só não separa o banco de dados.
 
 ## Banco de dados
 

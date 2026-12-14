@@ -134,6 +134,76 @@ test('Requisições de recebimentos usam somente a função comercial',async()=>
     /\.from\(['"](?:pagamentos|pagamentos_caixa|lancamentos|fluxo_caixa[^'"]*)['"]\)/);
 });
 
+test('Integração do ZIP com o renderer anterior preserva rascunhos e registra cada tela uma vez', async()=>{
+  const arquivo='assets/modulos/integracao-comercial.js';
+  const script=new vm.Script(ler(arquivo),{filename:arquivo});
+  const campos={app:{classList:{contains:classe=>classe==='on'}},codigoLojaModulo:{},nomeLojaSelecionada:{}};
+  const telas=['gerenciarVendas','clientesVendas','precosVendas'];
+  const abertas=[], limpezas=[], sessoes=[];
+  let rascunho='';
+  // Simula o renderer anterior, que já abre novaVenda e limpa o editor ao trocar de loja.
+  const ctx=vm.createContext({
+    document:{getElementById:id=>campos[id]},gcEl:id=>campos[id],gcLoja:loja=>'Nome '+loja,
+    lojaAtual:'loja1',viewAtual:null,EH_JANELA_MODULO:true,moduloInicialDaJanelaAberto:false,
+    VIEWS:['novaVenda','tabelaPrecos'],gcViews:['novaVenda',...telas],
+    VIEW_IDS:{novaVenda:'viewNovaVenda'},TITULOS_JANELAS:{novaVenda:'Cadastrar Venda'},CATEGORIA_POR_VIEW:{tabelaPrecos:'vendas'},
+    BACKUP_TABELAS:['clientes_vendas','vendas_produtos','vendas_produtos_itens','vendas_produtos_sequencias','agenda_lembretes'],
+    HISTORICO_TABELAS_NOMES:{},
+    gcErro:erro=>{throw erro;},
+    gcLimparContexto(){limpezas.push(ctx.lojaAtual);rascunho='';},
+    async gcAbrirView(view){abertas.push([view,ctx.lojaAtual]);},
+    async abrirModuloInicialDaJanela(){
+      if(!ctx.VIEWS.includes('gerenciarVendas'))return;
+      ctx.moduloInicialDaJanelaAberto=true;
+      await ctx.mudarViewPrincipal('gerenciarVendas');
+    },
+    async mudarViewPrincipal(view){
+      ctx.viewAtual=view;
+      if(view==='novaVenda')await ctx.gcAbrirView(view);
+    },
+    trocarLoja(loja){
+      ctx.lojaAtual=loja;
+      if(ctx.viewAtual==='novaVenda'){rascunho='';ctx.gcAbrirView('novaVenda');}
+    },
+    async aplicarSessao(sessao){sessoes.push(sessao);}
+  });
+  script.runInContext(ctx);
+  const mudar=ctx.mudarViewPrincipal;
+  script.runInContext(ctx);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(ctx.mudarViewPrincipal,mudar);
+  assert.deepEqual(abertas,[['gerenciarVendas','loja1']]);
+  assert.equal(ctx.document.title,'Gerenciar Vendas — Ranchão Bebidas');
+  for(const view of telas){
+    assert.equal(ctx.VIEWS.filter(v=>v===view).length,1);
+    assert.equal(ctx.VIEW_IDS[view],'view'+view[0].toUpperCase()+view.slice(1));
+    assert.equal(ctx.CATEGORIA_POR_VIEW[view],'vendas');
+    assert.ok(ctx.TITULOS_JANELAS[view]);
+  }
+  assert.equal(ctx.CATEGORIA_POR_VIEW.tabelaPrecos,'comprasEstoque');
+  assert.deepEqual(ctx.BACKUP_TABELAS,['tabelas_vendas','precos_vendas','clientes_vendas','vendas_produtos',
+    'vendas_produtos_itens','pagamentos_vendas','vendas_produtos_sequencias','agenda_lembretes']);
+  for(const tabela of ['tabelas_vendas','precos_vendas','pagamentos_vendas'])
+    assert.ok(ctx.HISTORICO_TABELAS_NOMES[tabela]);
+  await ctx.mudarViewPrincipal('clientesVendas');
+  await ctx.trocarLoja('loja2');
+  await ctx.mudarViewPrincipal('novaVenda');
+  assert.deepEqual(abertas.slice(1),[['clientesVendas','loja1'],['clientesVendas','loja2'],['novaVenda','loja2']]);
+  rascunho='pedido em edição';
+  await ctx.trocarLoja('loja2');
+  assert.equal(rascunho,'pedido em edição');
+  assert.equal(abertas.length,4);
+  assert.equal(campos.codigoLojaModulo.value,'02');
+  assert.equal(campos.nomeLojaSelecionada.textContent,'Nome loja2');
+  const sessao={user:{id:'usuario'}};
+  await ctx.aplicarSessao(sessao);
+  assert.deepEqual(limpezas,['loja1']);
+  await ctx.aplicarSessao(null);
+  assert.deepEqual(sessoes,[sessao,null]);
+  assert.deepEqual(limpezas,['loja1','loja2']);
+  assert.equal(rascunho,'');
+});
+
 test('Menu, atalhos, comparação, IDs e arquivos sincronizados',()=>{
   const html=ler('index.html');
   const menu=[...html.matchAll(/class="top-module-btn" data-category="vendas" data-view="([^"]+)"/g)].map(x=>x[1]);
