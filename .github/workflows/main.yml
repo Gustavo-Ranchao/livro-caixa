@@ -60,7 +60,7 @@ jobs:
 
       - name: Instalar dependências reproduzíveis
         working-directory: ranchao-bebidas-desktop
-        run: npm ci --ignore-scripts
+        run: npm ci
 
       - name: Auditar dependências de produção
         working-directory: ranchao-bebidas-desktop
