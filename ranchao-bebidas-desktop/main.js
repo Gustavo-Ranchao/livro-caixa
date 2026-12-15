@@ -5,7 +5,7 @@ const { pathToFileURL } = require('url');
 
 const PAGINA_INICIAL = path.join(__dirname, 'index.html');
 const URL_INICIAL = pathToFileURL(PAGINA_INICIAL).href;
-app.userAgentFallback = 'RanchaoBebidasERP/1.2.77 Electron/' + process.versions.electron;
+app.userAgentFallback = 'RanchaoBebidasERP/' + app.getVersion() + ' Electron/' + process.versions.electron;
 let janelaPrincipal = null;
 const janelasModulos = new Map();
 let estadoAtualizacao = { tipo: 'inicial', mensagem: 'Pronto para verificar atualizações.', versaoAtual: app.getVersion() };
@@ -33,7 +33,7 @@ function opcoesJanela(titulo) {
   return {
     width: 1440,height: 900,minWidth:1024,minHeight:700,show:false,title:titulo,
     icon:path.join(__dirname,'assets','icon.png'),backgroundColor:'#f4f7fb',autoHideMenuBar:true,
-    webPreferences:{preload:path.join(__dirname,'preload.js'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,allowRunningInsecureContent:false,spellcheck:false}
+    webPreferences:{preload:path.join(__dirname,'preload.js'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,allowRunningInsecureContent:false,webviewTag:false,devTools:!app.isPackaged,spellcheck:false}
   };
 }
 
@@ -142,6 +142,7 @@ app.whenReady().then(() => {
       return {ok:true,resultados:Array.isArray(lista)?lista:[]};
     }catch(erro){return {ok:false,erro:erro&&erro.message?erro.message:'Falha na localização.'};}
   });
+  session.defaultSession.setPermissionCheckHandler(() => false);
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
   criarJanela();
   app.on('activate', () => {
