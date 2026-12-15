@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "electron": "44.9.1",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "26.15.3"
   },
   "build": {
     "appId": "br.com.ranchao.bebidas",
@@ -58,6 +58,6 @@
     }
   },
   "dependencies": {
-    "electron-updater": "^6.8.9"
+    "electron-updater": "6.8.9"
   }
 }

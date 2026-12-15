@@ -1,0 +1,49 @@
+name: Validar endurecimento de segurança
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+      - "main.js"
+      - "package.json"
+      - "package-lock.json"
+      - "ranchao-bebidas-desktop/**"
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ranchao-bebidas-desktop/package-lock.json
+
+      - name: Validar módulos da versão web
+        run: npm run check:modules
+
+      - name: Instalar dependências reproduzíveis
+        working-directory: ranchao-bebidas-desktop
+        run: npm ci
+
+      - name: Auditar dependências de produção
+        working-directory: ranchao-bebidas-desktop
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Validar módulos do aplicativo
+        working-directory: ranchao-bebidas-desktop
+        run: npm run check:modules
+
+      - name: Gerar instalador Windows sem publicar
+        working-directory: ranchao-bebidas-desktop
+        run: npm run build:windows -- --publish never
