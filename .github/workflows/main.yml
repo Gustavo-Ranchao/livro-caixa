@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       versao:
-        description: "Versão que será publicada (exemplo: 1.2.22)"
+        description: "Versão que será publicada (exemplo: 1.2.81)"
         required: true
         type: string
 
@@ -17,14 +17,26 @@ jobs:
 
     steps:
       - name: Baixar projeto
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Preparar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: ranchao-bebidas-desktop/package-lock.json
+
+      - name: Validar versão solicitada
+        shell: pwsh
+        env:
+          VERSAO_PUBLICACAO: ${{ inputs.versao }}
+        run: |
+          if ($env:VERSAO_PUBLICACAO -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Versão inválida. Use somente o formato numérico X.Y.Z, por exemplo 1.2.81."
+          }
+          "VERSAO_PUBLICACAO=$env:VERSAO_PUBLICACAO" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Conferir arquivos do site e aplicativo
         shell: pwsh
@@ -46,23 +58,28 @@ jobs:
             if ((Get-FileHash $arquivo -Algorithm SHA256).Hash -ne (Get-FileHash $arquivoApp -Algorithm SHA256).Hash) { throw "Biblioteca de PDF diferente entre site e aplicativo: $arquivo." }
           }
 
+      - name: Instalar dependências reproduzíveis
+        working-directory: ranchao-bebidas-desktop
+        run: npm ci --ignore-scripts
+
+      - name: Auditar dependências de produção
+        working-directory: ranchao-bebidas-desktop
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Definir versão
         working-directory: ranchao-bebidas-desktop
-        run: npm version "${{ inputs.versao }}" --no-git-tag-version --allow-same-version
-
-      - name: Instalar dependências
-        working-directory: ranchao-bebidas-desktop
-        run: npm ci
+        shell: pwsh
+        run: npm version "$env:VERSAO_PUBLICACAO" --no-git-tag-version --allow-same-version
 
       - name: Gerar instalador
         working-directory: ranchao-bebidas-desktop
         run: npm run build:windows -- --publish never
 
       - name: Publicar versão no GitHub
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
-          tag_name: v${{ inputs.versao }}
-          name: Ranchão Bebidas v${{ inputs.versao }}
+          tag_name: v${{ env.VERSAO_PUBLICACAO }}
+          name: Ranchão Bebidas v${{ env.VERSAO_PUBLICACAO }}
           generate_release_notes: true
           files: |
             ranchao-bebidas-desktop/dist/*.exe
