@@ -101,10 +101,10 @@ function vpTabelaMudou() {
   const produtos = new Map(vpProdutos.map(p => [p.id, p]));
   for (const item of vpItensVenda) {
     const produto = produtos.get(item.produto_id);
-    if (produto) item.preco_unitario = vpPrecoProduto(produto, tabela);
+    if (produto) item.preco_unitario = gcCentavos(vpPrecoProduto(produto, tabela)) / 100;
   }
   const selecionado = produtos.get(vpProdutoAtual?.id);
-  if (selecionado) gcEl('vpPreco').value = vpPrecoProduto(selecionado, tabela);
+  if (selecionado) gcEl('vpPreco').value = gcCentavos(vpPrecoProduto(selecionado, tabela)) / 100;
   vpRenderItens();
 }
 
@@ -211,7 +211,7 @@ function vpPreencherItem(produto, quantidade, preco) {
   vpProdutoAtual = produto;
   gcEl('vpBuscaProduto').value = produto.codigo + ' — ' + produto.descricao;
   gcEl('vpQuantidade').value = quantidade;
-  gcEl('vpPreco').value = preco;
+  gcEl('vpPreco').value = (gcCentavos(preco) / 100).toFixed(2);
   gcEl('vpQuantidade').focus();
   gcEl('vpQuantidade').select();
   vpAtualizarTotais();
@@ -241,7 +241,8 @@ function vpCancelarEdicaoItem() {
 function vpLerItem() {
   const p = vpProdutoAtual, anterior = vpItensVenda[vpItemEditando];
   const quantidade = gcEl('vpQuantidade').valueAsNumber;
-  const preco_unitario = gcEl('vpPreco').valueAsNumber;
+  const digitado = gcEl('vpPreco').valueAsNumber;
+  const preco_unitario = anterior && anterior.produto_id === p?.id && gcCentavos(anterior.preco_unitario) / 100 === digitado ? anterior.preco_unitario : gcCentavos(digitado) / 100;
   if (!p || !(quantidade > 0) || !(preco_unitario > 0)) return null;
   // Alterar preço ou quantidade não deve trocar o custo histórico pelo de hoje.
   if (anterior && anterior.produto_id === p.id) return { ...anterior, quantidade, preco_unitario };
@@ -290,7 +291,7 @@ function vpRemoverItem(indice) {
 }
 
 function vpMoedaUnitario(valor) {
-  return Number(valor).toLocaleString('pt-BR', {style:'currency', currency:'BRL', maximumFractionDigits:4});
+  return Number(valor).toLocaleString('pt-BR', {style:'currency', currency:'BRL', minimumFractionDigits:2, maximumFractionDigits:2});
 }
 
 function vpEconomiaItem(item) {
@@ -421,7 +422,7 @@ async function vpEditarVendaSalva(id, duplicar = false) {
         unidade_comercial: item.unidade_comercial, quantidade: Number(item.quantidade),
         custo_unitario: Number(atual?.custo_unitario ?? item.custo_unitario ?? 0),
         preco_padrao: Number(atual?.preco_padrao ?? item.preco_padrao ?? item.preco_unitario),
-        preco_unitario: Number(item.preco_unitario)
+        preco_unitario: duplicar ? gcCentavos(item.preco_unitario) / 100 : Number(item.preco_unitario)
       };
     });
     const cliente = vpClientes.find(c => c.id === v.cliente_id);
