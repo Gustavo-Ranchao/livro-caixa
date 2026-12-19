@@ -112,6 +112,8 @@ function gvLinha(v){
       ${gvBotao('abrir','Abrir','','aria-label="Abrir '+vpNumero(v.numero)+'"')}
       ${v.status==='pendente'?gvBotao('receber','Receber','gc-primary'):''}
       ${v.status==='cotacao'?gvBotao('pendente','Converter','gc-primary'):''}
+      ${gvBotao('nota-pdf','Salvar PDF')}
+      ${gvBotao('nota-imprimir','Imprimir')}
     </div></td>
   </tr>`;
 }
@@ -176,6 +178,11 @@ async function abrirGerenciarVendas(){
         return render();
       }
       if(acao==='pdf' || acao==='xlsx') return gcRelatorio(filtradas,acao,{filtros:descricao});
+      if(acao==='nota-pdf' || acao==='nota-imprimir') {
+        const id = botao.closest('tr')?.dataset.id;
+        if(!id) return;
+        return gvExecutar(tela,()=>acao==='nota-pdf'?vpExportarPdf(id):vpImprimirVenda(id));
+      }
       const atualizar = ()=>lojaAtual===loja && sessao===gcSessao && abrirGerenciarVendas();
       await gvExecutar(tela,()=>gcDetalheVenda(botao.closest('tr').dataset.id,atualizar,acao));
     };
