@@ -1,6 +1,6 @@
 RANCHÃO BEBIDAS 1.2.86 - MAPA DE ENTREGAS MAIS CLARO
 
-Banco de dados (aplicar no Supabase antes de usar a versão):
+Banco de dados (já aplicado no Supabase):
   supabase/migrations/20261220210000_delivery_bairros_ibge.sql
   - Nova tabela delivery_bairros_ibge, somente leitura para o aplicativo.
   - Número de endereços e ponto médio de cada bairro/localidade da sede de
