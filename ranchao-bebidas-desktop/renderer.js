@@ -5986,6 +5986,9 @@ let deliveryLocalizacoes=new Map();
 let deliveryMapaPontos=[];
 let deliveryMapaPendencias=[];
 let deliveryMapaZoom=13;
+let deliveryBairrosIbge=new Map();
+let deliveryMapaMedia=0;
+let deliveryMapaDesloc={x:0,y:0};
 
 const DELIVERY_CIDADES={
   loja1:{nome:'Curvelo',uf:'MG',lat:-18.75583,lon:-44.43083},
@@ -6012,54 +6015,70 @@ async function carregarLocalizacoesDelivery(){
   bairrosHistoricosDelivery=[];
   const historico=await buscarTodasLinhas((from,to)=>sb.from('vendas_delivery').select('bairro').eq('loja',lojaAtual).not('bairro','is',null).order('id').range(from,to));
   if(!historico.error)bairrosHistoricosDelivery=(historico.data||[]).map(v=>v.bairro).filter(Boolean);
+  // 1.2.86: tamanho dos bairros (endereços do IBGE). Sem a tabela, o mapa segue sem cores.
+  const ibge=await sb.from('delivery_bairros_ibge').select('bairro,enderecos,latitude,longitude').eq('loja',lojaAtual);
+  deliveryBairrosIbge=agruparBairrosIbgeMapa(ibge.error?[]:ibge.data);
 }
 
 async function abrirMapaDelivery(){
   document.getElementById('deliveryMapaModal').style.display='flex';
   const cidade=DELIVERY_CIDADES[lojaAtual]||DELIVERY_CIDADES.loja1;
   document.getElementById('deliveryMapaTitulo').textContent='Mapa de entregas — '+cidade.nome+' - '+cidade.uf;
-  document.getElementById('deliveryMapaPeriodo').textContent='Período: '+periodoRelatorioDelivery(vendasDeliveryDoPeriodo())+' · cada círculo representa um bairro atendido.';
+  document.getElementById('deliveryMapaPeriodo').textContent='Período: '+periodoRelatorioDelivery(vendasDeliveryDoPeriodo())+' · cada círculo é um bairro; o tamanho mostra os pedidos e a cor, o nível de atendimento.';
+  deliveryMapaDesloc={x:0,y:0};
   try{await carregarLocalizacoesDelivery();renderMapaDelivery();}
   catch(erro){fecharMapaDelivery();alert(erro.message||erro);}
 }
 
 function fecharMapaDelivery(){document.getElementById('deliveryMapaModal').style.display='none';}
 
+function bairroDaVendaDelivery(v){
+  const chave=enderecoChaveDelivery(v.endereco);if(!chave)return {chave:'',loc:null,bairro:''};
+  const loc=deliveryLocalizacoes.get(chave);
+  return {chave,loc,bairro:String(loc?.bairro||v.bairro||'').trim()};
+}
+
 function resumoGeograficoDelivery(){
   const vendas=vendasDeliveryDoPeriodo();
   const grupos=new Map();
-  const nomesBairros=new Map(opcoesBairrosDelivery().map(b=>[normalizarCabecalhoDelivery(b),b]));
   const pendentes=new Map();
   let localizadas=0,aproximadas=0;
   vendas.forEach(v=>{
-    const chave=enderecoChaveDelivery(v.endereco);
+    const {chave,loc,bairro:bairroInformado}=bairroDaVendaDelivery(v);
     if(!chave)return;
-    const loc=deliveryLocalizacoes.get(chave),bairroInformado=String(loc?.bairro||v.bairro||'').trim();
     if(!bairroInformado||!coordenadaValidaDelivery(loc?.latitude)||!coordenadaValidaDelivery(loc?.longitude))if(!pendentes.has(chave))pendentes.set(chave,{chave,endereco:v.endereco||chave,bairroInformado,localizacao:loc||null});
     if(!bairroInformado)return;
     localizadas++;
     if(loc?.precisao!=='exata')aproximadas++;
-    const bairro=nomesBairros.get(normalizarCabecalhoDelivery(bairroInformado))||nomeBairroDelivery(bairroInformado);
-    const grupo=grupos.get(bairro)||{bairro,pedidos:0,total:0,clientes:new Set(),latitudes:[],longitudes:[]};
+    // 1.2.86: partes do mesmo bairro (I, II...) e grafias diferentes formam um só grupo.
+    const k=chaveBairroBaseMapa(bairroInformado);
+    const grupo=grupos.get(k)||{chave:k,bairro:'',pedidos:0,total:0,clientes:new Set(),latitudes:[],longitudes:[]};
+    grupo.bairro=melhorNomeMapa(grupo.bairro,deliveryBairrosIbge.get(k)?.nome||nomeBairroBaseMapa(bairroInformado));
     grupo.pedidos++;grupo.total+=Number(v.valor_venda)||0;
     const cliente=chaveClienteDelivery(v);if(cliente)grupo.clientes.add(cliente);
     if(coordenadaValidaDelivery(loc?.latitude)&&coordenadaValidaDelivery(loc?.longitude)){grupo.latitudes.push(Number(loc.latitude));grupo.longitudes.push(Number(loc.longitude));}
-    grupos.set(bairro,grupo);
+    grupos.set(k,grupo);
   });
-  const bairros=Array.from(grupos.values()).map(g=>({...g,clientesTotal:g.clientes.size,lat:g.latitudes.length?g.latitudes.reduce((s,n)=>s+n,0)/g.latitudes.length:null,lon:g.longitudes.length?g.longitudes.reduce((s,n)=>s+n,0)/g.longitudes.length:null})).sort((a,b)=>b.pedidos-a.pedidos||b.total-a.total);
-  return {vendas,bairros,pendentes:Array.from(pendentes.values()),localizadas,aproximadas};
+  const atendidos=Array.from(grupos.values()).map(g=>({chave:g.chave,bairro:g.bairro,pedidos:g.pedidos,total:g.total,clientesTotal:g.clientes.size,lat:g.latitudes.length?g.latitudes.reduce((s,n)=>s+n,0)/g.latitudes.length:null,lon:g.longitudes.length?g.longitudes.reduce((s,n)=>s+n,0)/g.longitudes.length:null}));
+  const classificados=classificarBairrosMapa(atendidos,deliveryBairrosIbge);
+  const bairros=classificados.bairros.filter(b=>b.pedidos>0).sort((a,b)=>b.pedidos-a.pedidos||b.total-a.total);
+  const historico=deliveryCache.map(v=>{const b=bairroDaVendaDelivery(v).bairro;return b?{chave:chaveBairroBaseMapa(b),nome:deliveryBairrosIbge.get(chaveBairroBaseMapa(b))?.nome||nomeBairroBaseMapa(b),data:dataSomenteDelivery(v.data_venda)}:null;}).filter(Boolean);
+  const oportunidades=oportunidadesMapa(classificados.bairros,historico,deliveryBairrosIbge);
+  return {vendas,bairros,todos:classificados.bairros,mediaPorCem:classificados.mediaPorCem,oportunidades,pendentes:Array.from(pendentes.values()),localizadas,aproximadas};
 }
 
 function renderMapaDelivery(){
   const resumo=resumoGeograficoDelivery();
-  deliveryMapaPontos=resumo.bairros.filter(b=>Number.isFinite(b.lat)&&Number.isFinite(b.lon));
+  deliveryMapaPontos=resumo.todos.filter(b=>Number.isFinite(b.lat)&&Number.isFinite(b.lon));
+  deliveryMapaMedia=resumo.mediaPorCem;
   deliveryMapaPendencias=resumo.pendentes;
   document.getElementById('deliveryMapaBairros').textContent=resumo.bairros.length;
   document.getElementById('deliveryMapaLocalizadas').textContent=resumo.localizadas;
   document.getElementById('deliveryMapaAproximados').textContent=resumo.aproximadas;
   document.getElementById('deliveryMapaPendentes').textContent=resumo.pendentes.length;
   const lista=document.getElementById('deliveryBairrosLista');
-  lista.innerHTML=resumo.bairros.length?resumo.bairros.map((b,i)=>`<div class="delivery-bairro-item"><strong>${i+1}º ${escapeHtml(b.bairro)}</strong><div class="delivery-bairro-meta"><span>${b.pedidos} entrega(s)</span><span>${b.clientesTotal} cliente(s)</span><span>${brl(b.total)}</span></div></div>`).join(''):'<div class="empty">Localize ou revise os endereços para formar o ranking.</div>';
+  lista.innerHTML=resumo.bairros.length?resumo.bairros.map((b,i)=>`<div class="delivery-bairro-item"><strong><span class="delivery-nivel-ponto" style="background:${NIVEIS_MAPA[b.nivel].cor}" title="${NIVEIS_MAPA[b.nivel].rotulo}"></span>${i+1}º ${escapeHtml(b.bairro)}</strong><div class="delivery-bairro-meta"><span>${b.pedidos} entrega(s)</span><span>${b.clientesTotal} cliente(s)</span><span>${brl(b.total)}</span>${b.porCem!=null?`<span>${formatarPorCemDelivery(b.porCem)} por 100 endereços</span>`:''}</div></div>`).join(''):'<div class="empty">Localize ou revise os endereços para formar o ranking.</div>';
+  renderOportunidadesDelivery(resumo);
   const revisao=document.getElementById('deliveryRevisaoLista');
   revisao.innerHTML=resumo.pendentes.slice(0,100).map((p,i)=>`<div class="delivery-revisao-linha"><span>${escapeHtml(p.endereco)}</span><select id="deliveryBairroLista${i}" onchange="selecionarBairroManualDelivery(${i})"><option value="">Selecionar bairro…</option>${opcoesBairrosDelivery(p.localizacao?.bairro||p.bairroInformado||'').map(b=>`<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('')}</select><input id="deliveryBairroManual${i}" value="${escapeHtml(p.localizacao?.bairro||p.bairroInformado||'')}" placeholder="Ou cadastrar novo bairro"><button class="filter-btn" onclick="salvarBairroManualDelivery(${i})">Salvar</button></div>`).join('');
   document.getElementById('deliveryRevisaoEmpty').style.display=resumo.pendentes.length?'none':'block';
@@ -6074,17 +6093,61 @@ function pixelMundoDelivery(lat,lon,zoom){
 function desenharMapaDelivery(){
   const mapa=document.getElementById('deliveryMapaCanvas');if(!mapa||mapa.offsetWidth===0)return;
   mapa.innerHTML='<div class="delivery-mapa-controles"><button onclick="zoomMapaDelivery(1)" title="Aproximar">+</button><button onclick="zoomMapaDelivery(-1)" title="Afastar">−</button></div><div class="delivery-mapa-credito">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>';
-  const cidade=DELIVERY_CIDADES[lojaAtual]||DELIVERY_CIDADES.loja1,centro=pixelMundoDelivery(cidade.lat,cidade.lon,deliveryMapaZoom);
+  const cidade=DELIVERY_CIDADES[lojaAtual]||DELIVERY_CIDADES.loja1,centroCidade=pixelMundoDelivery(cidade.lat,cidade.lon,deliveryMapaZoom);
+  const centro={x:centroCidade.x+deliveryMapaDesloc.x,y:centroCidade.y+deliveryMapaDesloc.y};
+  prepararArrasteMapaDelivery(mapa);
   const largura=mapa.clientWidth,altura=mapa.clientHeight,inicioX=centro.x-largura/2,inicioY=centro.y-altura/2;
   const tx0=Math.floor(inicioX/256),tx1=Math.floor((inicioX+largura)/256),ty0=Math.floor(inicioY/256),ty1=Math.floor((inicioY+altura)/256),max=Math.pow(2,deliveryMapaZoom);
   for(let y=ty0;y<=ty1;y++)for(let x=tx0;x<=tx1;x++){
     if(y<0||y>=max)continue;const img=document.createElement('img');img.className='delivery-mapa-tile';img.alt='';img.draggable=false;img.src=`https://tile.openstreetmap.org/${deliveryMapaZoom}/${((x%max)+max)%max}/${y}.png`;img.style.left=(x*256-inicioX)+'px';img.style.top=(y*256-inicioY)+'px';mapa.appendChild(img);
   }
   const maior=Math.max(1,...deliveryMapaPontos.map(p=>p.pedidos));
-  deliveryMapaPontos.forEach(p=>{const pos=pixelMundoDelivery(p.lat,p.lon,deliveryMapaZoom),tam=32+Math.round(28*Math.sqrt(p.pedidos/maior));const bolha=document.createElement('button');bolha.type='button';bolha.className='delivery-mapa-bolha';bolha.style.left=(pos.x-inicioX)+'px';bolha.style.top=(pos.y-inicioY)+'px';bolha.style.width=tam+'px';bolha.style.height=tam+'px';bolha.textContent=String(p.pedidos);bolha.title=`${p.bairro}: ${p.pedidos} entrega(s), ${p.clientesTotal} cliente(s), ${brl(p.total)}`;mapa.appendChild(bolha);});
+  // Nomes: todos a partir do zoom 15; antes disso, só os bairros com mais pedidos.
+  const limiteNomes=deliveryMapaZoom>=15?Infinity:deliveryMapaZoom===14?20:8;
+  const comNome=new Set([...deliveryMapaPontos].sort((a,b)=>b.pedidos-a.pedidos||(b.enderecos||0)-(a.enderecos||0)).slice(0,limiteNomes).map(p=>p.chave));
+  [...deliveryMapaPontos].sort((a,b)=>a.pedidos-b.pedidos).forEach(p=>{
+    const pos=pixelMundoDelivery(p.lat,p.lon,deliveryMapaZoom),nivel=NIVEIS_MAPA[p.nivel]||NIVEIS_MAPA.sem_base;
+    const tam=p.pedidos?26+Math.round(30*Math.sqrt(p.pedidos/maior)):14;
+    const bolha=document.createElement('button');bolha.type='button';bolha.className='delivery-mapa-bolha'+(p.pedidos?'':' delivery-mapa-bolha-vazia');
+    bolha.style.left=(pos.x-inicioX)+'px';bolha.style.top=(pos.y-inicioY)+'px';bolha.style.width=tam+'px';bolha.style.height=tam+'px';bolha.style.background=nivel.cor;
+    bolha.textContent=p.pedidos?String(p.pedidos):'';
+    bolha.title=`${p.bairro} · ${nivel.rotulo}\n${p.pedidos} entrega(s)`+(p.pedidos?`, ${p.clientesTotal} cliente(s), ${brl(p.total)}`:'')+(p.enderecos?`\n${p.enderecos} endereços no IBGE`+(p.porCem!=null?` · ${formatarPorCemDelivery(p.porCem)} pedidos por 100 (média ${formatarPorCemDelivery(deliveryMapaMedia)})`:''):'');
+    mapa.appendChild(bolha);
+    if(comNome.has(p.chave)){const rotulo=document.createElement('div');rotulo.className='delivery-mapa-rotulo';rotulo.textContent=p.bairro;rotulo.style.left=(pos.x-inicioX)+'px';rotulo.style.top=(pos.y-inicioY+tam/2+2)+'px';mapa.appendChild(rotulo);}
+  });
+  const legenda=document.getElementById('deliveryMapaLegenda');
+  if(legenda)legenda.innerHTML=['forte','medio','fraco','sem_pedidos','sem_base'].map(k=>`<span><i style="background:${NIVEIS_MAPA[k].cor}"></i>${NIVEIS_MAPA[k].rotulo}</span>`).join('')+(deliveryMapaMedia?`<small>Comparação com a média de ${formatarPorCemDelivery(deliveryMapaMedia)} pedidos por 100 endereços no período</small>`:'<small>Cadastre o tamanho dos bairros para ver as cores</small>');
 }
 
-function zoomMapaDelivery(delta){deliveryMapaZoom=Math.max(11,Math.min(16,deliveryMapaZoom+delta));desenharMapaDelivery();}
+function formatarPorCemDelivery(valor){return (Number(valor)||0).toLocaleString('pt-BR',{maximumFractionDigits:valor<10?1:0});}
+
+function renderOportunidadesDelivery(resumo){
+  const alvo=document.getElementById('deliveryOportunidades');if(!alvo)return;
+  const op=resumo.oportunidades,dataBr=d=>d?d.split('-').reverse().join('/'):'—';
+  const bloco=(titulo,ajuda,itens,linha)=>`<div class="delivery-oport-col"><h4>${titulo}</h4><p>${ajuda}</p>${itens.length?itens.slice(0,10).map(linha).join(''):'<div class="empty" style="padding:12px;">Nenhum bairro nesta situação.</div>'}${itens.length>10?`<p>+ ${itens.length-10} outro(s)</p>`:''}</div>`;
+  alvo.innerHTML=
+    bloco('Espaço para crescer','Bairros grandes com poucos pedidos no período, comparados com a média da cidade.',op.crescer,b=>`<div class="delivery-oport-item"><strong>${escapeHtml(b.bairro)}</strong><span>${b.pedidos} pedido(s) · ${b.enderecos} endereços · ${formatarPorCemDelivery(b.porCem)} por 100</span><span>Na média seriam uns ${b.potencial} pedidos a mais</span></div>`)+
+    bloco('Pararam de pedir',`Sem pedidos há mais de 60 dias, contados até ${dataBr(op.dataReferencia)} (último pedido importado).`,op.parados,b=>`<div class="delivery-oport-item"><strong>${escapeHtml(b.nome)}</strong><span>Último pedido em ${dataBr(b.data)} · ${b.pedidos} pedido(s) no histórico</span></div>`)+
+    bloco('Nunca pediram','Bairros e localidades do IBGE sem nenhuma entrega no histórico da loja.',op.nunca,b=>`<div class="delivery-oport-item"><strong>${escapeHtml(b.nome)}</strong><span>${b.enderecos} endereços no IBGE</span></div>`);
+}
+
+function zoomMapaDelivery(delta){
+  const novo=Math.max(11,Math.min(16,deliveryMapaZoom+delta)),fator=Math.pow(2,novo-deliveryMapaZoom);
+  deliveryMapaDesloc={x:deliveryMapaDesloc.x*fator,y:deliveryMapaDesloc.y*fator};deliveryMapaZoom=novo;desenharMapaDelivery();
+}
+
+// 1.2.86: arrastar o mapa com o mouse para ver os bairros fora do centro.
+function prepararArrasteMapaDelivery(mapa){
+  if(mapa.dataset.arraste)return;mapa.dataset.arraste='1';
+  let inicio=null,quadro=0;
+  mapa.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button,a'))return;inicio={x:e.clientX,y:e.clientY,dx:deliveryMapaDesloc.x,dy:deliveryMapaDesloc.y};mapa.setPointerCapture(e.pointerId);mapa.classList.add('arrastando');});
+  mapa.addEventListener('pointermove',e=>{
+    if(!inicio)return;deliveryMapaDesloc={x:inicio.dx-(e.clientX-inicio.x),y:inicio.dy-(e.clientY-inicio.y)};
+    if(!quadro)quadro=requestAnimationFrame(()=>{quadro=0;desenharMapaDelivery();});
+  });
+  const soltar=()=>{inicio=null;mapa.classList.remove('arrastando');};
+  mapa.addEventListener('pointerup',soltar);mapa.addEventListener('pointercancel',soltar);
+}
 
 async function consultarLocalizacaoDelivery(consulta){
   if(window.ranchaoDesktop?.geocodificarEndereco)return window.ranchaoDesktop.geocodificarEndereco(consulta);

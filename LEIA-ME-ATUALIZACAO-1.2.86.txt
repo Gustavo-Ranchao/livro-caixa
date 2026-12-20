@@ -1,0 +1,36 @@
+RANCHÃO BEBIDAS 1.2.86 - MAPA DE ENTREGAS MAIS CLARO
+
+Banco de dados (já aplicado no Supabase):
+  supabase/migrations/20261220210000_delivery_bairros_ibge.sql
+  - Nova tabela delivery_bairros_ibge, somente leitura para o aplicativo.
+  - Número de endereços e ponto médio de cada bairro/localidade da sede de
+    Curvelo (96) e de Inimutaba (47), do Cadastro Nacional de Endereços do
+    IBGE (Censo 2022). Fazendas e sítios ficam de fora.
+  - Mesma regra de acesso de delivery_localizacoes. A migração para se essa
+    regra não existir. Pode ser executada de novo: os números são substituídos.
+
+Mapa de entregas (Vendas delivery > Mapa de entregas):
+  - Cor de cada bairro pelo nível de atendimento no período escolhido:
+    verde (bem atendido), laranja (médio), vermelho (pouco atendido),
+    cinza (sem pedidos) e azul (bairro sem tamanho no IBGE, como Progresso
+    e Cidade Nova). A conta é pedidos por 100 endereços, comparada com a
+    média da cidade no mesmo período: verde a partir da média, laranja a
+    partir de 40% dela, vermelho abaixo disso.
+  - Partes do mesmo bairro viram uma bolha só (Bandeirante, Bandeirante I e II).
+    Grafias como "Vila Lourdes" e "Maria Amalia" também são juntadas.
+  - Nome do bairro embaixo das bolhas: os 8 maiores no zoom da cidade, 20 no
+    zoom seguinte e todos a partir do zoom 15. Legenda acima do mapa.
+  - O mapa pode ser arrastado com o mouse.
+  - Ranking mostra a cor e os pedidos por 100 endereços de cada bairro.
+  - Novo quadro "Oportunidades":
+      Espaço para crescer: bairros com 200 endereços ou mais e pouco atendidos,
+        com a estimativa de pedidos a mais se chegassem na média.
+      Pararam de pedir: sem pedido há mais de 60 dias, contados até o último
+        pedido importado (todo o histórico da loja, não só o período).
+      Nunca pediram: localidades do IBGE com 30 endereços ou mais sem nenhuma
+        entrega no histórico.
+  - Sem a tabela do IBGE o mapa continua funcionando, só sem as cores.
+
+Testes: npm run check:modules, node --test scripts/testar-mapa-delivery.cjs,
+        node --test scripts/testar-comercial.cjs,
+        node scripts/testar-banco-mapa.mjs (com @electric-sql/pglite@0.6.3).
