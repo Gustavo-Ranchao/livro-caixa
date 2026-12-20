@@ -6032,7 +6032,7 @@ async function abrirMapaDelivery(){
   catch(erro){fecharMapaDelivery();alert(erro.message||erro);}
 }
 
-function fecharMapaDelivery(){document.getElementById('deliveryMapaModal').style.display='none';}
+function fecharMapaDelivery(){sairTelaCheiaMapaDelivery();document.getElementById('deliveryMapaModal').style.display='none';}
 
 function bairroDaVendaDelivery(v){
   const chave=enderecoChaveDelivery(v.endereco);if(!chave)return {chave:'',loc:null,bairro:''};
@@ -6171,16 +6171,28 @@ function renderOportunidadesDelivery(resumo){
     bloco('Nunca pediram','Bairros e localidades do IBGE sem nenhuma entrega no histórico da loja.',op.nunca,b=>`<div class="delivery-oport-item"><strong>${escapeHtml(b.nome)}</strong><span>${b.enderecos} imóveis no IBGE</span></div>`);
 }
 
-// 1.2.87: mapa em tela cheia. O Esc (ou o mesmo botão) volta ao tamanho normal.
+// 1.2.87: mapa em tela cheia. 1.2.89: o mapa ocupa a janela inteira mesmo quando o aplicativo não
+// libera a tela cheia do sistema (o Electron recusava o pedido e nada acontecia).
+// Esc ou o mesmo botão volta ao tamanho normal.
 function telaCheiaMapaDelivery(){
   const area=document.getElementById('deliveryMapaArea');if(!area)return;
-  const alternarClasse=()=>{area.classList.toggle('delivery-mapa-cheia');desenharMapaDelivery();};
-  if(document.fullscreenElement){document.exitFullscreen?.();return;}
-  if(area.classList.contains('delivery-mapa-cheia')||!area.requestFullscreen){alternarClasse();return;}
-  area.requestFullscreen().catch(alternarClasse);
+  if(area.classList.contains('delivery-mapa-cheia')){sairTelaCheiaMapaDelivery();return;}
+  area.classList.add('delivery-mapa-cheia');desenharMapaDelivery();
+  try{const pedido=area.requestFullscreen?.();if(pedido?.catch)pedido.catch(()=>{});}catch(_){}
 }
-// Redesenha depois que a tela cheia muda o tamanho do mapa.
-document.addEventListener('fullscreenchange',()=>{if(document.getElementById('deliveryMapaModal')?.style.display==='flex')requestAnimationFrame(()=>requestAnimationFrame(desenharMapaDelivery));});
+function sairTelaCheiaMapaDelivery(){
+  const area=document.getElementById('deliveryMapaArea');
+  if(document.fullscreenElement){try{document.exitFullscreen?.()?.catch?.(()=>{});}catch(_){}}
+  if(area?.classList.contains('delivery-mapa-cheia')){area.classList.remove('delivery-mapa-cheia');desenharMapaDelivery();}
+}
+// Redesenha depois que a tela cheia muda o tamanho do mapa; ao sair pelo Esc do sistema, volta ao normal.
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement)document.getElementById('deliveryMapaArea')?.classList.remove('delivery-mapa-cheia');
+  if(document.getElementById('deliveryMapaModal')?.style.display==='flex')requestAnimationFrame(()=>requestAnimationFrame(desenharMapaDelivery));
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.getElementById('deliveryMapaArea')?.classList.contains('delivery-mapa-cheia')){e.preventDefault();e.stopPropagation();sairTelaCheiaMapaDelivery();}
+},true);
 
 function zoomMapaDelivery(delta){
   const novo=Math.max(11,Math.min(16,deliveryMapaZoom+delta)),fator=Math.pow(2,novo-deliveryMapaZoom);
