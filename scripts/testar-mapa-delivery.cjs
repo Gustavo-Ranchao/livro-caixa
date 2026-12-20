@@ -116,3 +116,14 @@ test('Cópias web e desktop do mapa são iguais e o módulo é carregado antes d
   assert.ok(index.indexOf('assets/modulos/mapa-delivery.js') < index.indexOf('<script src="renderer.js">'));
   assert.ok(index.includes('id="deliveryOportunidades"'));
 });
+
+test('1.2.87: mapa em tela cheia, ícone da loja e textos de imóveis', () => {
+  const index = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
+  const renderer = fs.readFileSync(path.join(raiz, 'renderer.js'), 'utf8');
+  assert.ok(index.includes('id="deliveryMapaArea"'));
+  assert.ok(index.includes('.delivery-mapa-loja'));
+  assert.ok(renderer.includes('function telaCheiaMapaDelivery'));
+  assert.ok(renderer.includes("lat:-18.771185,lon:-44.431452"));
+  assert.ok(!renderer.includes('endereços no IBGE'));
+  assert.ok(renderer.includes('imóveis no IBGE'));
+});
