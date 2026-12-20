@@ -108,11 +108,53 @@ test('Oportunidades: crescer, pararam de pedir e nunca pediram', () => {
 });
 
 test('Cópias web e desktop do mapa são iguais e o módulo é carregado antes do renderer', () => {
-  for (const arquivo of ['assets/modulos/mapa-delivery.js', 'renderer.js', 'index.html']) {
+  for (const arquivo of ['assets/modulos/mapa-delivery.js', 'assets/modulos/areas-bairros-mapa.js', 'renderer.js', 'index.html']) {
     assert.equal(fs.readFileSync(path.join(raiz, arquivo), 'utf8'),
       fs.readFileSync(path.join(raiz, 'ranchao-bebidas-desktop', arquivo), 'utf8'), arquivo);
   }
   const index = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
   assert.ok(index.indexOf('assets/modulos/mapa-delivery.js') < index.indexOf('<script src="renderer.js">'));
   assert.ok(index.includes('id="deliveryOportunidades"'));
+});
+
+test('1.2.87: mapa em tela cheia, ícone da loja e textos de imóveis', () => {
+  const index = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
+  const renderer = fs.readFileSync(path.join(raiz, 'renderer.js'), 'utf8');
+  assert.ok(index.includes('id="deliveryMapaArea"'));
+  assert.ok(index.includes('.delivery-mapa-loja'));
+  assert.ok(renderer.includes('function telaCheiaMapaDelivery'));
+  assert.ok(renderer.includes("lat:-18.771185,lon:-44.431452"));
+  assert.ok(!renderer.includes('endereços no IBGE'));
+  assert.ok(renderer.includes('imóveis no IBGE'));
+});
+
+test('1.2.88: visão Áreas liga o contorno de cada bairro aos números do mapa', () => {
+  const m = ambiente();
+  vm.runInContext(fs.readFileSync(path.join(raiz, 'assets/modulos/areas-bairros-mapa.js'), 'utf8'), m);
+  const dados = m.AREAS_BAIRROS_MAPA.loja1;
+  assert.ok(dados.bairros.length >= 35);
+  const chaves = dados.bairros.map(b => m.chaveBairroBaseMapa(b.bairro));
+  assert.equal(new Set(chaves).size, chaves.length, 'um contorno por bairro');
+  for (const nome of ['CENTRO', 'BELA VISTA', 'SANTA FILOMENA', 'PONTE NOVA', 'SERRA VERDE']) assert.ok(chaves.includes(nome), nome);
+  for (const b of dados.bairros) {
+    assert.ok(b.aneis.length && b.aneis.every(a => a.length >= 3), b.bairro);
+    // Tudo dentro da região de Curvelo.
+    for (const [lon, lat] of [b.rotulo, ...b.aneis.flat()]) assert.ok(lon > -44.6 && lon < -44.3 && lat > -18.9 && lat < -18.65, b.bairro);
+  }
+  const pontos = [
+    {chave:'CENTRO', bairro:'Centro', nivel:'medio', pedidos:12},
+    {chave:'BELA VISTA', bairro:'Bela Vista', nivel:'forte', pedidos:30},
+    {chave:'PROGRESSO', bairro:'Progresso', nivel:'sem_base', pedidos:4}
+  ];
+  const r = m.juntarAreasMapa(dados, pontos);
+  assert.equal(r.areas.length, dados.bairros.length);
+  const centro = r.areas.find(a => a.chave === 'CENTRO');
+  assert.equal(centro.nivel, 'medio'); assert.equal(centro.pedidos, 12); assert.equal(centro.bairro, 'Centro');
+  const semPedido = r.areas.find(a => a.chave === 'SERRA VERDE');
+  assert.equal(semPedido.nivel, 'sem_pedidos'); assert.equal(semPedido.pedidos, 0); assert.equal(semPedido.ponto, null);
+  assert.deepEqual(simples(r.semArea.map(p => p.chave)), ['PROGRESSO']);
+  assert.equal(m.juntarAreasMapa(undefined, pontos).semArea.length, 3);
+  const index = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
+  assert.ok(index.indexOf('assets/modulos/areas-bairros-mapa.js') < index.indexOf('<script src="renderer.js">'));
+  assert.ok(fs.readFileSync(path.join(raiz, 'renderer.js'), 'utf8').includes("function modoMapaDelivery"));
 });

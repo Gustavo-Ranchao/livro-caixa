@@ -1,4 +1,4 @@
-// 1.2.86: cálculos do mapa de entregas, sem acesso a tela ou banco.
+// 1.2.86: cálculos do mapa de entregas, sem acesso a tela ou banco. 1.2.88: visão Áreas.
 // Junta partes do mesmo bairro (I, II...), compara pedidos com o tamanho do
 // bairro no IBGE e monta as listas de oportunidades.
 (function(){
@@ -108,7 +108,21 @@
     return {crescer,parados,nunca,dataReferencia:dataMax};
   }
 
+  // 1.2.88: liga o contorno de cada bairro (visão Áreas) aos números do mapa.
+  // Bairros sem contorno (como Progresso) continuam como bolha.
+  function juntarAreasMapa(dadosLoja,pontos){
+    const porChave=new Map((pontos||[]).map(p=>[p.chave,p]));
+    const areas=[],usados=new Set();
+    for(const a of dadosLoja?.bairros||[]){
+      const chave=chaveBairroBaseMapa(a.bairro);if(!chave||!a.aneis?.length)continue;
+      const ponto=porChave.get(chave)||null;if(ponto)usados.add(chave);
+      areas.push({chave,bairro:ponto?.bairro||nomeBairroBaseMapa(a.bairro),nivel:ponto?.nivel||'sem_pedidos',
+        pedidos:ponto?.pedidos||0,ponto,aneis:a.aneis,rotulo:a.rotulo});
+    }
+    return {areas,semArea:(pontos||[]).filter(p=>!usados.has(p.chave))};
+  }
+
   const api={NIVEIS_MAPA:NIVEIS,chaveTextoMapa,chaveBairroBaseMapa,nomeBairroBaseMapa,melhorNomeMapa,
-    agruparBairrosIbgeMapa,classificarBairrosMapa,oportunidadesMapa};
+    agruparBairrosIbgeMapa,classificarBairrosMapa,oportunidadesMapa,juntarAreasMapa};
   Object.assign(globalThis,api);
 })();

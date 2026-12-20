@@ -1,0 +1,19 @@
+RANCHÃO BEBIDAS 1.2.87 - MAPA EM TELA CHEIA E LOJA NO MAPA
+
+Sem mudança no banco de dados.
+
+Mapa de entregas (Vendas delivery > Mapa de entregas):
+  - "Endereços no IBGE" passa a se chamar "imóveis no IBGE". É o número de
+    endereços que o Censo 2022 do IBGE encontrou no bairro: casas,
+    apartamentos (cada um conta), e também comércios, igrejas, escolas e
+    terrenos em obra. Não é o número de famílias nem de clientes. Serve para
+    comparar o tamanho dos bairros. A explicação aparece embaixo da legenda e
+    no quadro Oportunidades.
+  - Botão ⛶ (abaixo do + e do −) abre o mapa na tela inteira. Esc ou o mesmo
+    botão volta ao normal.
+  - Ícone 🏪 com o nome "Ranchão Bebidas" no endereço da loja de Curvelo
+    (Av. Bias Fortes, 1125 · Vila de Lourdes). Inimutaba fica sem ícone por
+    enquanto.
+
+Testes: npm run check:modules, node --test scripts/testar-mapa-delivery.cjs,
+        node --test scripts/testar-comercial.cjs.

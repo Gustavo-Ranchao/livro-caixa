@@ -315,7 +315,13 @@
   .delivery-mapa-bolha-vazia{border-width:2px;opacity:.85;box-shadow:0 1px 3px rgba(15,23,42,.3);}
   .delivery-mapa-rotulo{position:absolute;transform:translateX(-50%);z-index:6;pointer-events:none;white-space:nowrap;font-size:10px;font-weight:700;color:#0f172a;background:rgba(255,255,255,.82);padding:1px 5px;border-radius:4px;}
   .delivery-mapa-legenda{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0 0 10px;font-size:11px;color:#1e293b;}
-  .delivery-mapa{cursor:grab;touch-action:none;}.delivery-mapa.arrastando{cursor:grabbing;}
+  .delivery-mapa{cursor:grab;touch-action:none;}
+  .delivery-mapa-area:fullscreen,.delivery-mapa-area.delivery-mapa-cheia{background:#fff;padding:12px;display:flex;flex-direction:column;}
+  .delivery-mapa-area.delivery-mapa-cheia{position:fixed;inset:0;z-index:2000;}
+  .delivery-mapa-area:fullscreen .delivery-mapa,.delivery-mapa-area.delivery-mapa-cheia .delivery-mapa{flex:1;height:auto;}
+  .delivery-mapa-loja{position:absolute;transform:translate(-50%,-100%);z-index:8;display:flex;flex-direction:column;align-items:center;pointer-events:auto;}
+  .delivery-mapa-loja span{font-size:22px;line-height:1;background:#fff;border:2px solid #0f172a;border-radius:8px;padding:2px 4px;box-shadow:0 2px 6px rgba(15,23,42,.4);}
+  .delivery-mapa-loja b{font-size:10px;background:#0f172a;color:#fff;padding:1px 5px;border-radius:4px;margin-top:2px;white-space:nowrap;}.delivery-mapa.arrastando{cursor:grabbing;}
   .delivery-mapa-legenda i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;}
   .delivery-mapa-legenda small{color:#475569;flex-basis:100%;}
   .delivery-nivel-ponto{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px;}
@@ -323,6 +329,17 @@
   .delivery-oport-col h4{margin:0 0 4px;font-size:13px;}.delivery-oport-col>p{margin:0 0 8px;font-size:11px;color:var(--muted);}
   .delivery-oport-item{padding:8px 10px;border:1px solid var(--paper3);border-radius:8px;margin-bottom:6px;background:#fff;}
   .delivery-oport-item strong{display:block;font-size:12px;margin-bottom:2px;}.delivery-oport-item span{display:block;font-size:11px;color:var(--muted);}
+  .delivery-mapa-modos{position:absolute;right:10px;top:10px;z-index:10;display:flex;background:#fff;border:1px solid #cbd5e1;border-radius:7px;overflow:hidden;box-shadow:0 1px 4px rgba(15,23,42,.18);}
+  .delivery-mapa-modos button{border:0;background:#fff;padding:7px 13px;font-size:12px;font-weight:700;color:#334155;cursor:pointer;}
+  .delivery-mapa-modos button+button{border-left:1px solid #cbd5e1;}
+  .delivery-mapa-modos button.ativo{background:#17233c;color:#fff;}
+  .delivery-mapa-areas{position:absolute;left:0;top:0;z-index:3;overflow:visible;}
+  .delivery-mapa-area-bairro{fill-opacity:.38;stroke-width:1.5;stroke-opacity:.9;stroke-linejoin:round;}
+  .delivery-mapa-area-bairro:hover{fill-opacity:.6;stroke-width:2.5;}
+  .delivery-mapa-area-vazia{fill-opacity:.22;stroke-dasharray:4 3;}
+  .delivery-mapa-area-rotulo{position:absolute;transform:translate(-50%,-50%);z-index:4;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center;}
+  .delivery-mapa-area-rotulo span{font-size:10px;font-weight:700;color:#0f172a;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;}
+  .delivery-mapa-area-rotulo b{font-size:11px;font-weight:800;color:#0f172a;background:rgba(255,255,255,.88);border-radius:9px;padding:0 6px;box-shadow:0 1px 2px rgba(15,23,42,.25);}
   .delivery-mapa-controles{position:absolute;left:10px;top:10px;z-index:10;display:grid;gap:4px;}
   .delivery-mapa-controles button{width:34px;height:34px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;font-size:19px;cursor:pointer;box-shadow:0 1px 4px rgba(15,23,42,.18);}
   .delivery-mapa-credito{position:absolute;right:4px;bottom:3px;z-index:10;background:rgba(255,255,255,.88);padding:2px 5px;border-radius:3px;font-size:9px;color:#334155;}
@@ -3724,13 +3741,12 @@
       <div><span>Endereços aproximados</span><strong id="deliveryMapaAproximados">0</strong></div>
       <div><span>Pendentes de revisão</span><strong id="deliveryMapaPendentes">0</strong></div>
     </div>
-    <div id="deliveryMapaLegenda" class="delivery-mapa-legenda"></div>
     <div class="delivery-mapa-grid">
-      <div id="deliveryMapaCanvas" class="delivery-mapa"><div class="delivery-mapa-controles"><button onclick="zoomMapaDelivery(1)" title="Aproximar">+</button><button onclick="zoomMapaDelivery(-1)" title="Afastar">−</button></div><div class="delivery-mapa-credito">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div></div>
+      <div id="deliveryMapaArea" class="delivery-mapa-area"><div id="deliveryMapaLegenda" class="delivery-mapa-legenda"></div><div id="deliveryMapaCanvas" class="delivery-mapa"><div class="delivery-mapa-controles"><button onclick="zoomMapaDelivery(1)" title="Aproximar">+</button><button onclick="zoomMapaDelivery(-1)" title="Afastar">−</button></div><div class="delivery-mapa-credito">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div></div></div>
       <div><h3 style="font-size:14px;margin:0 0 8px;">Ranking por bairro</h3><div id="deliveryBairrosLista" class="delivery-bairro-lista"></div></div>
     </div>
     <div class="panel" style="margin-top:16px;padding:16px 18px;">
-      <div class="panel-head"><div><h3 style="font-size:14px;">Oportunidades</h3><p class="modal-sub" style="margin:3px 0 0;">Tamanho dos bairros pelo Cadastro Nacional de Endereços do IBGE (Censo 2022).</p></div></div>
+      <div class="panel-head"><div><h3 style="font-size:14px;">Oportunidades</h3><p class="modal-sub" style="margin:3px 0 0;">Tamanho dos bairros em imóveis, pelo Cadastro Nacional de Endereços do IBGE (Censo 2022): casas e apartamentos, e também comércios, igrejas, escolas e obras. Na maioria dos bairros, quase todos são residências.</p></div></div>
       <div id="deliveryOportunidades" class="delivery-oport-grid"></div>
     </div>
     <div class="panel" style="margin-top:16px;padding:16px 18px;">
@@ -3962,6 +3978,7 @@
 <script src="assets/modulos/gerenciar-vendas.js"></script>
 <script src="assets/modulos/documentos-vendas.js"></script>
 <script src="assets/modulos/mapa-delivery.js"></script>
+<script src="assets/modulos/areas-bairros-mapa.js"></script>
 <script src="renderer.js"></script>
 <script src="assets/modulos/integracao-comercial.js"></script>
 </body>
