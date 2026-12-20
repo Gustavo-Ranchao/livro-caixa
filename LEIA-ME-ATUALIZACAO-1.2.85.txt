@@ -1,0 +1,26 @@
+RANCHÃO BEBIDAS 1.2.85 - MARKUP POR TABELA DE PREÇOS
+
+Banco de dados (já aplicado no Supabase):
+  supabase/migrations/20261220171000_markup_tabelas.sql
+  - Coluna "markup" em tabelas_vendas, separada por loja.
+  - Valores iniciais nas duas lojas: Especial 8%, Atacado 25%, Revenda 14%.
+  - A tabela Padrão não tem markup: continua com o preço importado.
+  - Função gc_recalcular_precos(loja, tabela) e gatilho que recalcula a tabela
+    quando o markup é criado ou alterado.
+  - A migração não alterou nenhum preço. Os novos percentuais passam a valer
+    na próxima importação do estoque ou no botão "Recalcular pelo markup".
+
+Como funciona:
+  - Preço da tabela = custo unitário x (1 + markup / 100), com duas casas decimais.
+  - Em Tabelas de preços: "Editar tabela" muda nome e markup; "+ Nova tabela"
+    aceita um percentual próprio; markup vazio deixa a tabela manual.
+  - Após importar o estoque, as tabelas com markup da loja atual são recalculadas.
+  - Preço padrão importado, tabelas manuais e a tabela de cada cliente são preservados.
+  - Produtos sem custo mantêm o preço que já tinham.
+  - Negociação individual: altere o preço do item na própria venda. Isso não muda
+    o markup nem a tabela.
+  - Preços editados à mão em uma tabela com markup são substituídos na próxima
+    importação.
+
+Testes: npm run check:modules, node --test scripts/testar-comercial.cjs,
+        node scripts/testar-banco-comercial.mjs (com @electric-sql/pglite@0.6.3).

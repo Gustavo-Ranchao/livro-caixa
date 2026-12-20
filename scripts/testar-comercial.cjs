@@ -216,3 +216,28 @@ test('Menu, atalhos, comparação, IDs e arquivos sincronizados',()=>{
   for(const id of ['viewNovaVenda','viewClientesVendas','viewPrecosVendas','viewGerenciarVendas'])
     assert.equal(html.split('id="'+id+'"').length,2);
 });
+
+test('1.2.85: markup sobre o custo com duas casas e leitura do percentual',()=>{
+  const {gcpPrecoMarkup,gcpLerMarkup,gcpMarkupTexto} = ambiente();
+  assert.equal(gcpPrecoMarkup(7.333,25),9.17);
+  assert.equal(gcpPrecoMarkup(7.333,14),8.36);
+  assert.equal(gcpPrecoMarkup(7.333,8),7.92);
+  assert.equal(gcpPrecoMarkup(1.005,0),1.01);
+  assert.equal(gcpPrecoMarkup(0,25),null);
+  assert.equal(gcpPrecoMarkup(10,null),null);
+  assert.equal(gcpLerMarkup(''),null);
+  assert.equal(gcpLerMarkup('12,5'),12.5);
+  assert.equal(gcpLerMarkup('25%'),25);
+  for (const invalido of ['-1','1001','abc','1,234']) assert.throws(()=>gcpLerMarkup(invalido),/markup/);
+  assert.equal(gcpMarkupTexto(null),'Manual');
+  assert.equal(gcpMarkupTexto(12.5),'12,5%');
+});
+
+test('1.2.85: recálculo usa a função do banco na loja indicada',async()=>{
+  const chamadas=[];
+  const {gcRecalcularPrecos} = ambiente({rpc:async(nome,args)=>{chamadas.push([nome,args]);return {data:7,error:null};}});
+  assert.equal(await gcRecalcularPrecos('loja2'),7);
+  assert.equal(JSON.stringify(chamadas),JSON.stringify([['gc_recalcular_precos',{p_loja:'loja2',p_chave:null}]]));
+  const falha = ambiente({rpc:async()=>({data:null,error:new Error('negado')})});
+  await assert.rejects(falha.gcRecalcularPrecos('loja1','atacado'),/negado/);
+});

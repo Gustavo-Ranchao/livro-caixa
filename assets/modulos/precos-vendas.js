@@ -12,7 +12,7 @@ function gcpDaLoja() {
     gcpCatalogo = {
       loja: lojaAtual,
       sessao: gcSessao,
-      tabelas: [...gcpOriginais].map(([chave, nome]) => ({chave, nome})),
+      tabelas: [...gcpOriginais].map(([chave, nome]) => ({chave, nome, markup: null})),
       precos: new Map()
     };
   }
@@ -28,7 +28,7 @@ function gcpOrdenar(tabelas) {
 async function gcCarregarTabelas(comPrecos = false) {
   const catalogo = gcpDaLoja();
   const [tabelas, precos] = await Promise.all([
-    gcListar('tabelas_vendas', 'id,loja,chave,nome'),
+    gcListar('tabelas_vendas', 'id,loja,chave,nome,markup'),
     comPrecos ? gcListar('precos_vendas', 'loja,tabela_preco,produto_id,preco') : null
   ]);
   gcConferirLoja(catalogo.loja, catalogo.sessao);
@@ -40,6 +40,35 @@ async function gcCarregarTabelas(comPrecos = false) {
     catalogo.precos = new Map(precos.map(p => [p.tabela_preco + ':' + p.produto_id, Number(p.preco)]));
   }
   return catalogo.tabelas;
+}
+
+// Markup sobre o custo: preço = custo × (1 + markup/100), em duas casas decimais.
+// Nulo indica tabela manual. A tabela Padrão guarda o preço importado.
+function gcpMarkupTexto(markup) {
+  return markup == null ? 'Manual' : Number(markup).toLocaleString('pt-BR', {maximumFractionDigits: 2}) + '%';
+}
+
+function gcpPrecoMarkup(custo, markup) {
+  const base = Number(custo);
+  if (markup == null || !(base > 0)) return null;
+  return Math.round((base * (1 + Number(markup) / 100) + Number.EPSILON) * 100) / 100;
+}
+
+function gcpLerMarkup(texto) {
+  const valor = String(texto ?? '').trim().replace(/%$/, '').trim();
+  if (!valor) return null;
+  if (!/^\d{1,4}(?:[,.]\d{1,2})?$/.test(valor) || peN(valor) > 1000) {
+    throw new Error('Informe um markup entre 0 e 1000%, com até duas casas decimais, ou deixe vazio para preços manuais.');
+  }
+  return peN(valor);
+}
+
+// Recalcula no banco os preços das tabelas com markup da loja, a partir do custo.
+// Mantém o preço padrão importado e os vínculos dos clientes.
+async function gcRecalcularPrecos(loja = lojaAtual, chave = null) {
+  const {data, error} = await sb.rpc('gc_recalcular_precos', {p_loja: loja, p_chave: chave});
+  if (error) throw error;
+  return Number(data) || 0;
 }
 
 function vpTabelaLabel(chave) {
@@ -65,21 +94,31 @@ function vpPrecoProduto(produto, chave = 'padrao') {
 }
 
 function gcpEditarTabela(catalogo, tabela, aoSalvar) {
-  const dialogo = gcModal(tabela ? 'Renomear tabela' : 'Nova tabela de preços', `
+  const padrao = tabela?.chave === 'padrao';
+  const markupAtual = tabela ? tabela.markup : null;
+  const dialogo = gcModal(tabela ? 'Editar tabela' : 'Nova tabela de preços', `
     <form>
       <div class="fld">
         <label for="gcpNome">Nome da tabela</label>
         <input id="gcpNome" required maxlength="100" autocomplete="off" value="${gcHtml(tabela?.nome || '')}">
       </div>
-      <p class="gc-muted">${tabela
-        ? 'Os preços e os vínculos com clientes e vendas serão mantidos.'
-        : 'Cada produto usará o preço padrão até você definir um valor próprio.'}</p>
+      ${padrao ? '' : `<div class="fld">
+        <label for="gcpMarkup">Markup sobre o custo (%)</label>
+        <input id="gcpMarkup" inputmode="decimal" autocomplete="off" placeholder="Vazio: preços manuais"
+          value="${markupAtual == null ? '' : gcHtml(String(markupAtual).replace('.', ','))}">
+      </div>`}
+      <p class="gc-muted">${padrao
+        ? 'A tabela Padrão usa o preço importado do estoque e não tem markup.'
+        : 'Com markup, os preços desta tabela são recalculados a partir do custo ao salvar e após cada importação do estoque, com duas casas decimais. ' +
+          (tabela ? 'Os vínculos com clientes e as vendas já registradas serão mantidos.' : 'Sem markup, cada produto usa o preço padrão até você definir um valor próprio.')}</p>
       <div class="gc-actions">
         <button type="submit" class="filter-btn gc-primary">Salvar tabela</button>
         <button type="button" class="filter-btn">Cancelar</button>
       </div>
     </form>`);
   const nomeInput = dialogo.querySelector('#gcpNome');
+  const markupInput = dialogo.querySelector('#gcpMarkup');
+  if (markupInput) markupInput.oninput = () => markupInput.setCustomValidity('');
   const form = nomeInput.form;
   const salvar = form.querySelector('[type=submit]');
   form.querySelector('[type=button]').onclick = () => dialogo.close();
@@ -97,20 +136,32 @@ function gcpEditarTabela(catalogo, tabela, aoSalvar) {
       nomeInput.reportValidity();
       return;
     }
+    let markup = null;
+    try {
+      markup = markupInput ? gcpLerMarkup(markupInput.value) : null;
+    } catch (erro) {
+      markupInput.setCustomValidity(erro.message);
+      markupInput.reportValidity();
+      return;
+    }
     salvar.disabled = true;
     try {
       const banco = sb.from('tabelas_vendas');
-      const comando = tabela
-        ? banco.update({nome}).eq('loja', catalogo.loja).eq('id', tabela.id).eq('nome', tabela.nome)
-        : banco.insert({nome, loja: catalogo.loja});
-      const {data, error} = await comando.select('id,loja,chave,nome').maybeSingle();
+      const dados = padrao ? {nome} : {nome, markup};
+      let comando = tabela
+        ? banco.update(dados).eq('loja', catalogo.loja).eq('id', tabela.id).eq('nome', tabela.nome)
+        : banco.insert({...dados, loja: catalogo.loja});
+      // A condição no markup anterior evita sobrescrever a alteração de outra janela.
+      if (tabela && !padrao) comando = markupAtual == null ? comando.is('markup', null) : comando.eq('markup', markupAtual);
+      const {data, error} = await comando.select('id,loja,chave,nome,markup').maybeSingle();
       if (catalogo !== gcpDaLoja()) return;
       if (error?.code === '23505') throw new Error('Já existe uma tabela com esse nome na loja.');
       if (error) throw error;
       if (!data) throw new Error('A tabela mudou ou está indisponível. Atualize a lista.');
       catalogo.tabelas = gcpOrdenar([...catalogo.tabelas.filter(t => t.id !== data.id), data]);
       dialogo.close();
-      aoSalvar(data.chave);
+      const recalculou = data.markup != null && (!tabela || Number(data.markup) !== Number(markupAtual));
+      aoSalvar(data.chave, recalculou);
     } catch (erro) {
       if (catalogo === gcpDaLoja()) gcErro(erro);
     } finally {
@@ -169,7 +220,7 @@ async function abrirPrecosVendas() {
   try {
     const [produtos] = await Promise.all([
       gcListar('produtos_estoque',
-        'id,loja,codigo,descricao,unidade_comercial,ativo,encontrado_ultima_importacao,preco_padrao,preco_atacado,preco_revenda,preco_especial',
+        'id,loja,codigo,descricao,unidade_comercial,ativo,encontrado_ultima_importacao,custo_unitario,preco_padrao,preco_atacado,preco_revenda,preco_especial',
         q => q.order('descricao')),
       gcCarregarTabelas(true)
     ]);
@@ -190,7 +241,8 @@ function gcpMostrar(view, catalogo, produtos, vigente) {
         <div class="gc-muted">${gcLoja(catalogo.loja)} · Preços para vendas e cotações</div>
       </div>
       <div class="gc-actions">
-        <button id="gcpRenomear" class="filter-btn">Renomear tabela</button>
+        <button id="gcpRecalcular" class="filter-btn">Recalcular pelo markup</button>
+        <button id="gcpRenomear" class="filter-btn">Editar tabela</button>
         <button id="gcpNova" class="filter-btn gc-primary">+ Nova tabela</button>
       </div>
     </div>
@@ -199,6 +251,7 @@ function gcpMostrar(view, catalogo, produtos, vigente) {
         <div class="fld">
           <label for="gcpTabela">Tabela comercial</label>
           <select id="gcpTabela">${gcOpcoesTabelas()}</select>
+          <small id="gcpMarkupInfo" class="gc-muted"></small>
         </div>
         <div class="fld gc-double">
           <label for="gcpBusca">Pesquisar produto</label>
@@ -268,8 +321,17 @@ function gcpMostrar(view, catalogo, produtos, vigente) {
     </tr>`;
   }
 
+  function infoMarkup() {
+    const atual = catalogo.tabelas.find(t => t.chave === tabela.value);
+    const padrao = tabela.value === 'padrao';
+    gcEl('gcpMarkupInfo').textContent = padrao ? 'Preço importado do estoque'
+      : atual?.markup == null ? 'Markup: manual' : 'Markup: ' + gcpMarkupTexto(atual.markup) + ' sobre o custo';
+    gcEl('gcpRecalcular').disabled = padrao || atual?.markup == null;
+  }
+
   function renderizar(indice = 0) {
     const padrao = tabela.value === 'padrao';
+    infoMarkup();
     origem.disabled = padrao;
     if (padrao) origem.value = '';
     const termo = peNorm(busca.value);
@@ -284,9 +346,11 @@ function gcpMostrar(view, catalogo, produtos, vigente) {
     corpo.innerHTML = lista.slice(inicio, inicio + tamanho).map(linha).join('') ||
       '<tr><td class="gc-empty" colspan="4">Nenhum produto encontrado nesta seleção.</td></tr>';
     gcEl('gcpQuantidade').textContent = lista.length.toLocaleString('pt-BR') + (lista.length === 1 ? ' produto' : ' produtos');
+    const comMarkup = catalogo.tabelas.find(t => t.chave === tabela.value)?.markup != null;
     gcEl('gcpDica').textContent = 'Enter salva e avança. ' + (padrao
       ? 'A próxima importação de estoque poderá atualizar estes valores.'
-      : 'Para voltar ao preço padrão, apague o valor e salve.');
+      : 'Para voltar ao preço padrão, apague o valor e salve.' +
+        (comMarkup ? ' Valores editados aqui serão substituídos pelo markup na próxima importação. Negociações pontuais podem ser feitas no preço de cada venda.' : ''));
     gcEl('gcpRodape').hidden = paginas <= 1;
     gcEl('gcpAnterior').disabled = pagina === 0;
     gcEl('gcpProxima').disabled = pagina >= paginas - 1;
@@ -347,15 +411,65 @@ function gcpMostrar(view, catalogo, produtos, vigente) {
   function formulario(editar) {
     if (gravando || !vigente()) return;
     const atual = editar ? catalogo.tabelas.find(t => t.chave === tabela.value) : null;
-    gcpEditarTabela(catalogo, atual, chave => {
+    gcpEditarTabela(catalogo, atual, (chave, recalculou) => {
       if (!vigente()) return;
+      if (recalculou) {
+        recarregar(chave, 'Tabela salva e preços recalculados pelo markup.');
+        return;
+      }
       tabela.innerHTML = gcOpcoesTabelas(chave);
       origem.value = '';
       renderizar();
-      aviso.textContent = editar ? 'Tabela renomeada.' : 'Tabela cadastrada.';
+      aviso.textContent = editar ? 'Tabela atualizada.' : 'Tabela cadastrada.';
     });
   }
 
+  async function recarregar(chave, mensagem) {
+    view.querySelector('section').inert = true;
+    aviso.textContent = 'Atualizando preços…';
+    try {
+      const [lista] = await Promise.all([
+        gcListar('produtos_estoque',
+          'id,loja,codigo,descricao,unidade_comercial,ativo,encontrado_ultima_importacao,custo_unitario,preco_padrao,preco_atacado,preco_revenda,preco_especial',
+          q => q.order('descricao')),
+        gcCarregarTabelas(true)
+      ]);
+      if (!vigente()) return;
+      produtos.forEach(p => porId.delete(p.id));
+      produtos.splice(0, produtos.length, ...lista);
+      buscas.splice(0, buscas.length, ...lista.map(p => peNorm(p.codigo + ' ' + p.descricao)));
+      lista.forEach(p => porId.set(p.id, p));
+      rascunhos.clear();
+      tabela.innerHTML = gcOpcoesTabelas(chave);
+      renderizar(pagina);
+      aviso.textContent = mensagem;
+    } catch (erro) {
+      if (vigente()) gcErro(erro);
+    } finally {
+      if (vigente()) view.querySelector('section').inert = false;
+    }
+  }
+
+  async function recalcular() {
+    if (gravando || !vigente()) return;
+    const chave = tabela.value;
+    const atual = catalogo.tabelas.find(t => t.chave === chave);
+    if (chave === 'padrao' || atual?.markup == null) return;
+    if (rascunhos.size && !confirm('Há preços digitados e não salvos. Descartar e recalcular?')) return;
+    gravando = true;
+    try {
+      const n = await gcRecalcularPrecos(catalogo.loja, chave);
+      if (!vigente()) return;
+      await recarregar(chave, n ? `${n.toLocaleString('pt-BR')} preço(s) recalculado(s) com ${gcpMarkupTexto(atual.markup)}.`
+        : 'Os preços já correspondem ao markup.');
+    } catch (erro) {
+      if (vigente()) gcErro(erro);
+    } finally {
+      gravando = false;
+    }
+  }
+
+  gcEl('gcpRecalcular').onclick = recalcular;
   gcEl('gcpNova').onclick = () => formulario(false);
   gcEl('gcpRenomear').onclick = () => formulario(true);
   gcEl('gcpAnterior').onclick = () => { renderizar(pagina - 1); focar(0); };
