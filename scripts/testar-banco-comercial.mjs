@@ -7,6 +7,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const ler = caminho => readFileSync(new URL('../' + caminho, import.meta.url), 'utf8');
 const sql = ler('supabase/migrations/20261213230952_gestao_comercial.sql');
+const sqlMarkup = ler('supabase/migrations/20261220171000_markup_tabelas.sql');
 const db = new PGlite({ extensions: { pgcrypto } });
 const consultar = async (texto, params = []) => (await db.query(texto, params)).rows;
 const obter = async (...args) => (await consultar(...args))[0]?.resultado;
@@ -227,6 +228,64 @@ async function testar() {
   const numeros = [...primeira,...segunda,...terceira].map(r=>r.nota.numero);
   assert.deepEqual(numeros, Array.from({length:205},(_,i)=>405-i));
   console.log('OK | Leitura consistente e paginação por número de nota');
+
+  // 1.2.85: markup por tabela, por loja, recalculado a partir do custo.
+  await db.exec('reset role');
+  await db.exec(`update clientes_vendas set tabela_preco='revenda' where nome='Antigo'`);
+  const clientesAntes = await obter("select jsonb_agg(jsonb_build_array(id,tabela_preco) order by id) resultado from clientes_vendas");
+  const produtoAntes = await obter("select to_jsonb(p) resultado from produtos_estoque p where loja='loja1'");
+  await db.exec(sqlMarkup);
+  await db.exec(sqlMarkup);
+  await login(dono);
+  const markups = await obter("select jsonb_object_agg(loja||':'||chave,markup) resultado from tabelas_vendas where chave in ('padrao','atacado','revenda','especial')");
+  for (const loja of produtos) {
+    assert.equal(markups[loja+':padrao'],null);
+    assert.equal(Number(markups[loja+':especial']),8);
+    assert.equal(Number(markups[loja+':atacado']),25);
+    assert.equal(Number(markups[loja+':revenda']),14);
+  }
+  // A migração não altera preços: o recálculo é feito após importar o estoque.
+  assert.deepEqual(await obter("select to_jsonb(p) resultado from produtos_estoque p where loja='loja1'"),produtoAntes);
+  await assert.rejects(consultar("update tabelas_vendas set markup=10 where chave='padrao'"),/markup_padrao/);
+  await assert.rejects(consultar("update tabelas_vendas set markup=-1 where chave='atacado'"),/markup_check/);
+  await assert.rejects(consultar("select gc_recalcular_precos('loja1','padrao')"),/Padrão/);
+  await consultar("update produtos_estoque set custo_unitario=7.333,preco_padrao=15.99 where loja='loja1'");
+  const alterados = await obter("select gc_recalcular_precos('loja1') resultado");
+  assert.ok(alterados >= 3);
+  const recalculado = await obter("select to_jsonb(p) resultado from produtos_estoque p where loja='loja1'");
+  assert.equal(recalculado.preco_atacado,9.17);   // 7,333 × 1,25 = 9,16625
+  assert.equal(recalculado.preco_revenda,8.36);   // 7,333 × 1,14 = 8,35962
+  assert.equal(recalculado.preco_especial,7.92);  // 7,333 × 1,08 = 7,91964
+  assert.equal(recalculado.preco_padrao,15.99);
+  assert.equal(await obter("select gc_recalcular_precos('loja1') resultado"),0);
+  // A loja 2 mantém configuração e preços próprios.
+  assert.equal((await obter("select to_jsonb(p) resultado from produtos_estoque p where loja='loja2'")).preco_atacado,18);
+  await consultar("update tabelas_vendas set markup=30 where loja='loja2' and chave='atacado'");
+  assert.equal((await obter("select to_jsonb(p) resultado from produtos_estoque p where loja='loja2'")).preco_atacado,6.5);
+  assert.equal(Number(await obter("select markup resultado from tabelas_vendas where loja='loja1' and chave='atacado'")),25);
+  assert.equal((await obter("select to_jsonb(p) resultado from produtos_estoque p where loja='loja1'")).preco_atacado,9.17);
+  // Nova tabela com percentual próprio e alteração do percentual.
+  const vip = await obter("insert into tabelas_vendas(loja,nome,markup) values ('loja1','VIP',10) returning chave resultado");
+  assert.equal(await obter("select preco::float resultado from precos_vendas where tabela_preco=$1",[vip]),8.07);
+  await consultar("update tabelas_vendas set markup=12.5 where chave=$1",[vip]);
+  assert.equal(await obter("select preco::float resultado from precos_vendas where tabela_preco=$1",[vip]),8.25);
+  // Tabela sem markup continua manual e não é tocada.
+  assert.equal(await obter("select preco::float resultado from precos_vendas where tabela_preco=$1",[tabela]),12.3456);
+  // Produto sem custo mantém o preço atual.
+  await consultar("update produtos_estoque set custo_unitario=0 where loja='loja1'");
+  await consultar("update tabelas_vendas set markup=26 where loja='loja1' and chave='atacado'");
+  assert.equal((await obter("select to_jsonb(p) resultado from produtos_estoque p where loja='loja1'")).preco_atacado,9.17);
+  assert.deepEqual(await obter("select jsonb_agg(jsonb_build_array(id,tabela_preco) order by id) resultado from clientes_vendas"),clientesAntes);
+  // Uma venda negociada abaixo da tabela não altera o markup configurado.
+  const negociada = await salvar({...venda,cliente_id:null,status:'cotacao',taxa_entrega:0,modalidade:'retirada',desconto:0,
+    tabela_preco:'atacado'},[{...item,preco_unitario:8.5}]);
+  assert.equal(negociada.total,17);
+  assert.equal(Number(await obter("select markup resultado from tabelas_vendas where loja='loja1' and chave='atacado'")),26);
+  await login(intruso);
+  assert.equal(await obter("select gc_recalcular_precos('loja1') resultado"),0);
+  await db.exec('set role anon');
+  await assert.rejects(consultar("select gc_recalcular_precos('loja1')"),/permission denied/);
+  console.log('OK | 1.2.85: markup por tabela e loja, recálculo, arredondamento e negociação');
 }
 
 try {
