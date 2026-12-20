@@ -1,0 +1,16 @@
+RANCHÃO BEBIDAS 1.2.89 - BOTÃO DE TELA CHEIA DO MAPA CORRIGIDO
+
+Sem mudança no banco de dados.
+
+Mapa de entregas (Vendas delivery > Mapa de entregas):
+  - O botão ⛶ não fazia nada no aplicativo. O aplicativo recusa todas as
+    permissões do navegador interno por segurança, e a tela cheia era uma
+    delas.
+  - Agora o botão sempre aumenta o mapa para a janela inteira, mesmo se a
+    tela cheia for recusada. A tela cheia do sistema (sem a barra da janela)
+    passa a ser liberada; câmera, microfone, localização e as demais
+    permissões continuam negadas.
+  - Esc, o mesmo botão ou fechar o mapa voltam ao tamanho normal.
+
+Testes: npm run check:modules, node --test scripts/testar-mapa-delivery.cjs,
+        node --test scripts/testar-comercial.cjs.

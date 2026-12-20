@@ -158,3 +158,18 @@ test('1.2.88: visão Áreas liga o contorno de cada bairro aos números do mapa'
   assert.ok(index.indexOf('assets/modulos/areas-bairros-mapa.js') < index.indexOf('<script src="renderer.js">'));
   assert.ok(fs.readFileSync(path.join(raiz, 'renderer.js'), 'utf8').includes("function modoMapaDelivery"));
 });
+
+test('1.2.89: tela cheia não depende da permissão do sistema e só ela é liberada no Electron', () => {
+  const renderer = fs.readFileSync(path.join(raiz, 'renderer.js'), 'utf8');
+  const inicio = renderer.indexOf('function telaCheiaMapaDelivery');
+  const corpo = renderer.slice(inicio, renderer.indexOf('\n}', inicio));
+  // A classe que ocupa a janela entra antes do pedido de tela cheia, que pode ser recusado.
+  assert.ok(corpo.indexOf("classList.add('delivery-mapa-cheia')") < corpo.indexOf('requestFullscreen'));
+  assert.ok(renderer.includes("function fecharMapaDelivery(){sairTelaCheiaMapaDelivery();"));
+  for (const arquivo of ['main.js', 'ranchao-bebidas-desktop/main.js']) {
+    const main = fs.readFileSync(path.join(raiz, arquivo), 'utf8');
+    assert.ok(main.includes("callback(permission === 'fullscreen')"), arquivo);
+    assert.ok(main.includes("setPermissionCheckHandler((_webContents, permission) => permission === 'fullscreen')"), arquivo);
+    assert.ok(!/callback\(true\)/.test(main), arquivo);
+  }
+});

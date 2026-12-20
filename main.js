@@ -142,8 +142,9 @@ app.whenReady().then(() => {
       return {ok:true,resultados:Array.isArray(lista)?lista:[]};
     }catch(erro){return {ok:false,erro:erro&&erro.message?erro.message:'Falha na localização.'};}
   });
-  session.defaultSession.setPermissionCheckHandler(() => false);
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
+  // 1.2.89: só a tela cheia é liberada (botão ⛶ do mapa de entregas); câmera, microfone etc. seguem negados.
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => permission === 'fullscreen');
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => callback(permission === 'fullscreen'));
   criarJanela();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) criarJanela();
