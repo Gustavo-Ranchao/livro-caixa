@@ -1,0 +1,25 @@
+RANCHÃO BEBIDAS 1.2.88 - VISÃO "ÁREAS" NO MAPA DE ENTREGAS
+
+Sem mudança no banco de dados.
+
+Mapa de entregas (Vendas delivery > Mapa de entregas):
+  - Novo seletor "Bolhas | Áreas" no canto de cima do mapa. "Bolhas" é o mapa
+    de sempre, sem nenhuma mudança, e continua sendo o que abre primeiro.
+  - "Áreas" pinta o contorno de cada bairro da sede de Curvelo (40 bairros)
+    com a mesma cor do nível de atendimento e mostra o número de pedidos
+    no meio. Bairros sem pedidos ficam cinza com borda tracejada. Passar o
+    mouse em cima mostra os mesmos detalhes da bolha.
+  - Bairros que o IBGE não tem (Progresso, Cidade Nova, Vila Carmelita...)
+    continuam como bolha azul por cima das áreas.
+  - De onde vêm os contornos: IBGE, Censo 2022. Cada endereço do Cadastro
+    Nacional de Endereços traz o bairro e a posição; cada pedaço da cidade
+    fica com o bairro dos endereços mais próximos, só onde há imóveis, e
+    tudo é recortado pelos setores urbanos do censo. É um contorno
+    aproximado, não o limite oficial da prefeitura.
+  - Inimutaba ainda não tem áreas; nessa loja o mapa mostra bolhas.
+  - Dados em assets/modulos/areas-bairros-mapa.js, gerados por
+    scripts/gerar-areas-bairros.py (precisa dos arquivos do IBGE, pyshp e
+    shapely).
+
+Testes: npm run check:modules, node --test scripts/testar-mapa-delivery.cjs,
+        node --test scripts/testar-comercial.cjs.
