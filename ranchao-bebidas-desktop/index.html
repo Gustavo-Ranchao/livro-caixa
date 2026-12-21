@@ -552,6 +552,8 @@
     table.ledger tbody tr{display:block;padding:12px 0;}
     table.ledger td{display:flex;justify-content:space-between;padding:4px 20px;white-space:normal;overflow:visible;text-overflow:clip;}
     td.valor{justify-content:flex-end;}
+    #difPorColaborador td[data-rotulo]{justify-content:space-between;}
+    #difPorColaborador td[data-rotulo]::before{content:attr(data-rotulo);color:var(--muted);font-weight:400;font-family:var(--font-sans);}
   }
 
   /* ---------- Tema corporativo azul ---------- */
@@ -1923,6 +1925,16 @@
         <div class="metric">
           <div class="lbl">Diferença líquida</div>
           <div class="val" id="difLiquida">R$ 0,00</div>
+        </div>
+      </div>
+
+      <div class="panel" id="difPorColaborador" style="margin-bottom:20px;display:none;">
+        <div class="panel-head"><h2>Por colaborador(a)</h2></div>
+        <div class="tablewrap">
+          <table class="ledger">
+            <thead><tr><th>Colaborador(a)</th><th style="text-align:right">Registros</th><th style="text-align:right">Faltou</th><th style="text-align:right">Sobrou</th><th style="text-align:right">Diferença líquida</th></tr></thead>
+            <tbody id="difPorColaboradorBody"></tbody>
+          </table>
         </div>
       </div>
 
