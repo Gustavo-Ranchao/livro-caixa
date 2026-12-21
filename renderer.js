@@ -3461,11 +3461,7 @@ async function calcularResumoSaldosBancoHoras(){
     const { data: registros } = await sb.from('bh_registros').select('*').eq('funcionario_id', f.id);
     let acumulado = 0;
     (registros||[]).forEach(reg=>{
-      let trabalhado;
-      if(reg.tipo_dia==='falta_justificada') trabalhado = f.carga_horaria_diaria_min;
-      else if(reg.tipo_dia==='falta_injustificada') trabalhado = reg.descontar_falta ? 0 : f.carga_horaria_diaria_min;
-      else trabalhado = calcularMinutosTrabalhados(reg);
-      acumulado += trabalhado - f.carga_horaria_diaria_min;
+      acumulado += calcularDiaBancoHoras(reg, f.carga_horaria_diaria_min).saldoDia;
     });
     bhResumoSaldos[f.id] = acumulado;
   }
@@ -13010,6 +13006,47 @@ function calcularMinutosNoturnosConvertidos(minutosNoturnos){
   return Math.round((minutosNoturnos / 52.5) * 60);
 }
 
+// Horas e saldo de um dia. Férias são neutras: não somam horas trabalhadas nem mexem no saldo.
+function calcularDiaBancoHoras(reg, cargaMin){
+  if(reg.tipo_dia === 'ferias') return { trabalhado: 0, noturno: 0, saldoDia: 0 };
+  if(reg.tipo_dia === 'falta_justificada') return { trabalhado: cargaMin, noturno: 0, saldoDia: 0 };
+  if(reg.tipo_dia === 'falta_injustificada'){
+    const trabalhado = reg.descontar_falta ? 0 : cargaMin;
+    return { trabalhado, noturno: 0, saldoDia: trabalhado - cargaMin };
+  }
+  const trabalhado = calcularMinutosTrabalhados(reg);
+  return { trabalhado, noturno: calcularMinutosNoturnos(reg), saldoDia: trabalhado - cargaMin };
+}
+
+// Todas as datas de um período, incluindo início e fim (formato AAAA-MM-DD).
+function datasDoPeriodo(inicio, fim){
+  const datas = [];
+  const cursor = new Date(inicio + 'T12:00:00Z');
+  const ultimo = new Date(fim + 'T12:00:00Z');
+  while(cursor <= ultimo){
+    datas.push(cursor.toISOString().slice(0,10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return datas;
+}
+
+// Junta datas seguidas em períodos: [{inicio, fim, dias}].
+function agruparPeriodos(datas){
+  const periodos = [];
+  [...new Set(datas)].sort().forEach(data=>{
+    const ultimo = periodos[periodos.length-1];
+    if(ultimo && datasDoPeriodo(ultimo.fim, data).length===2){ ultimo.fim = data; ultimo.dias++; }
+    else periodos.push({ inicio: data, fim: data, dias: 1 });
+  });
+  return periodos;
+}
+
+function textoPeriodosFerias(datas){
+  return agruparPeriodos(datas).map(p=>
+    (p.inicio===p.fim ? fmtData(p.inicio) : fmtData(p.inicio) + ' a ' + fmtData(p.fim)) + ' (' + p.dias + (p.dias===1 ? ' dia)' : ' dias)')
+  );
+}
+
 let relNoturnoDadosAtuais = [];
 let relNoturnoPeriodoAtual = '';
 
@@ -13053,7 +13090,9 @@ async function gerarRelatorioNoturno(){
     const datasJustificadas = [];
     const datasInjustificadas = [];
     const datasFeriadosTrabalhados = [];
+    const datasFerias = [];
     (registros||[]).forEach(reg=>{
+      if(reg.tipo_dia === 'ferias'){ datasFerias.push(reg.data); return; }
       if(reg.tipo_dia === 'falta_justificada'){ datasJustificadas.push(reg.data); return; }
       if(reg.tipo_dia === 'falta_injustificada'){ datasInjustificadas.push(reg.data); return; }
       if(reg.trabalhou_feriado) datasFeriadosTrabalhados.push(reg.data);
@@ -13062,7 +13101,7 @@ async function gerarRelatorioNoturno(){
     datasJustificadas.sort();
     datasInjustificadas.sort();
     datasFeriadosTrabalhados.sort();
-    if(totalNoturno > 0 || datasJustificadas.length > 0 || datasInjustificadas.length > 0 || datasFeriadosTrabalhados.length > 0){
+    if(totalNoturno > 0 || datasJustificadas.length > 0 || datasInjustificadas.length > 0 || datasFeriadosTrabalhados.length > 0 || datasFerias.length > 0){
       linhas.push({
         nome: f.nome,
         cargo: (f.cargo || '—').toUpperCase(),
@@ -13070,7 +13109,8 @@ async function gerarRelatorioNoturno(){
         noturnoConvertido: calcularMinutosNoturnosConvertidos(totalNoturno),
         datasJustificadas,
         datasInjustificadas,
-        datasFeriadosTrabalhados
+        datasFeriadosTrabalhados,
+        ferias: textoPeriodosFerias(datasFerias)
       });
     }
   }
@@ -13093,6 +13133,7 @@ async function gerarRelatorioNoturno(){
       <td style="white-space:normal;">${l.datasJustificadas.length ? l.datasJustificadas.map(fmtData).join('<br>') : '—'}</td>
       <td style="white-space:normal;color:${l.datasInjustificadas.length>0?'var(--rust)':'inherit'};">${l.datasInjustificadas.length ? l.datasInjustificadas.map(fmtData).join('<br>') : '—'}</td>
       <td style="white-space:normal;color:${l.datasFeriadosTrabalhados.length>0?'var(--green)':'inherit'};font-weight:${l.datasFeriadosTrabalhados.length>0?'600':'normal'};">${l.datasFeriadosTrabalhados.length ? l.datasFeriadosTrabalhados.map(fmtData).join('<br>') : '—'}</td>
+      <td style="white-space:normal;">${l.ferias.length ? l.ferias.join('<br>') : '—'}</td>
     </tr>
   `).join('');
 }
@@ -13107,10 +13148,11 @@ function exportarExcelRelatorioNoturno(){
     'Horas noturnas convertidas': fmtMinutos(l.noturnoConvertido),
     'Faltas justificadas': l.datasJustificadas.map(fmtData).join(', ') || '—',
     'Faltas injustificadas': l.datasInjustificadas.map(fmtData).join(', ') || '—',
-    'Trabalhou no feriado': l.datasFeriadosTrabalhados.map(fmtData).join(', ') || '—'
+    'Trabalhou no feriado': l.datasFeriadosTrabalhados.map(fmtData).join(', ') || '—',
+    'Férias': l.ferias.join(', ') || '—'
   }));
   const planilha = XLSX.utils.json_to_sheet(dados);
-  planilha['!cols'] = [{wch:26},{wch:26},{wch:16},{wch:22},{wch:24},{wch:24},{wch:24}];
+  planilha['!cols'] = [{wch:26},{wch:26},{wch:16},{wch:22},{wch:24},{wch:24},{wch:24},{wch:34}];
   const livro = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(livro, planilha, 'Horas Noturnas');
   const nomeLoja = (NOMES_LOJA[lojaAtual]||'').toLowerCase().replace(' ','');
@@ -13135,11 +13177,12 @@ function exportarPdfRelatorioNoturno(){
     l.nome, l.cargo, fmtMinutos(l.noturno), fmtMinutos(l.noturnoConvertido),
     l.datasJustificadas.map(fmtData).join('\n') || '—',
     l.datasInjustificadas.map(fmtData).join('\n') || '—',
-    l.datasFeriadosTrabalhados.map(fmtData).join('\n') || '—'
+    l.datasFeriadosTrabalhados.map(fmtData).join('\n') || '—',
+    l.ferias.join('\n') || '—'
   ]);
   doc.autoTable({
     startY: 32,
-    head: [['Colaborador','Cargo','Horas noturnas','Horas noturnas convertidas','Faltas justificadas','Faltas injustificadas','Trabalhou no feriado']],
+    head: [['Colaborador','Cargo','Horas noturnas','Horas noturnas convertidas','Faltas justificadas','Faltas injustificadas','Trabalhou no feriado','Férias']],
     body: corpo,
     styles: { fontSize: 7.5, cellPadding: 2.8 },
     headStyles: { fillColor: [38,51,43] }
@@ -13191,7 +13234,7 @@ function exportarExcelHoras(){
   const colunas = ['Data','Tipo do dia','Entrada 1','Saída 1','Entrada 2','Saída 2','Trabalhado','Noturno','Not. Convertido','Saldo dia'];
   const linhas = bhLinhasExibidasAtuais.map(l=>[
     fmtData(l.reg.data),
-    l.reg.trabalhou_feriado ? 'TRABALHOU NO FERIADO' : (l.reg.tipo_dia==='falta_justificada' ? 'FALTA JUSTIFICADA' : (l.reg.tipo_dia==='falta_injustificada' ? 'FALTA INJUSTIFICADA' : 'DIA NORMAL')),
+    l.reg.tipo_dia==='ferias' ? 'FÉRIAS' : l.reg.trabalhou_feriado ? 'TRABALHOU NO FERIADO' : (l.reg.tipo_dia==='falta_justificada' ? 'FALTA JUSTIFICADA' : (l.reg.tipo_dia==='falta_injustificada' ? 'FALTA INJUSTIFICADA' : 'DIA NORMAL')),
     horaOuTraco(l.reg.entrada1),
     horaOuTraco(l.reg.saida1),
     horaOuTraco(l.reg.entrada2),
@@ -13240,18 +13283,20 @@ function exportarExcelHorasResumo(){
   const totalNoturno = bhLinhasExibidasAtuais.reduce((s,l)=>s+l.noturno,0);
   const totalNoturnoConvertido = bhLinhasExibidasAtuais.reduce((s,l)=>s+l.noturnoConvertido,0);
   const datasFeriados = bhLinhasExibidasAtuais.filter(l=>l.reg.trabalhou_feriado).map(l=>fmtData(l.reg.data));
+  const ferias = textoPeriodosFerias(bhLinhasExibidasAtuais.filter(l=>l.reg.tipo_dia==='ferias').map(l=>l.reg.data));
 
   const linhas = [{
     'Colaborador': f.nome,
     'Cargo': f.cargo ? f.cargo.toUpperCase() : '—',
     'Período': textoPeriodoHoras(),
     'Trabalhou no feriado': datasFeriados.join(', ') || '—',
+    'Férias': ferias.join(', ') || '—',
     'Total noturno': fmtMinutos(totalNoturno),
     'Total noturno convertido': fmtMinutos(totalNoturnoConvertido)
   }];
 
   const planilha = XLSX.utils.json_to_sheet(linhas);
-  planilha['!cols'] = [{wch:22},{wch:18},{wch:24},{wch:25},{wch:16},{wch:20}];
+  planilha['!cols'] = [{wch:22},{wch:18},{wch:24},{wch:25},{wch:34},{wch:16},{wch:20}];
   const livro = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(livro, planilha, 'Resumo');
 
@@ -13277,6 +13322,7 @@ function exportarPdfHorasResumo(){
   const totalNoturno = bhLinhasExibidasAtuais.reduce((s,l)=>s+l.noturno,0);
   const totalNoturnoConvertido = bhLinhasExibidasAtuais.reduce((s,l)=>s+l.noturnoConvertido,0);
   const datasFeriados = bhLinhasExibidasAtuais.filter(l=>l.reg.trabalhou_feriado).map(l=>fmtData(l.reg.data));
+  const ferias = textoPeriodosFerias(bhLinhasExibidasAtuais.filter(l=>l.reg.tipo_dia==='ferias').map(l=>l.reg.data));
 
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
@@ -13297,6 +13343,7 @@ function exportarPdfHorasResumo(){
       ['Cargo', f.cargo ? f.cargo.toUpperCase() : '—'],
       ['Período', textoPeriodoHoras()],
       ['Trabalhou no feriado', datasFeriados.join(', ') || '—'],
+      ['Férias', ferias.join(', ') || '—'],
       ['Total noturno', fmtMinutos(totalNoturno)],
       ['Total noturno convertido', fmtMinutos(totalNoturnoConvertido)]
     ],
@@ -13339,7 +13386,7 @@ function exportarPdfHoras(){
   const horaOuTraco = v => v ? v.slice(0,5) : '—';
   const linhas = bhLinhasExibidasAtuais.map(l=>[
     fmtData(l.reg.data),
-    l.reg.trabalhou_feriado ? 'FERIADO' : (l.reg.tipo_dia==='falta_justificada' ? 'FALTA JUST.' : (l.reg.tipo_dia==='falta_injustificada' ? 'FALTA INJUST.' : 'NORMAL')),
+    l.reg.tipo_dia==='ferias' ? 'FÉRIAS' : l.reg.trabalhou_feriado ? 'FERIADO' : (l.reg.tipo_dia==='falta_justificada' ? 'FALTA JUST.' : (l.reg.tipo_dia==='falta_injustificada' ? 'FALTA INJUST.' : 'NORMAL')),
     horaOuTraco(l.reg.entrada1),
     horaOuTraco(l.reg.saida1),
     horaOuTraco(l.reg.entrada2),
@@ -13379,19 +13426,8 @@ function renderBancoHoras(){
   const ordenados = [...bhRegistros].sort((a,b)=> a.data.localeCompare(b.data));
   let acumulado = 0;
   const linhas = ordenados.map(reg=>{
-    let trabalhado, noturno;
-    if(reg.tipo_dia === 'falta_justificada'){
-      trabalhado = f.carga_horaria_diaria_min;
-      noturno = 0;
-    }else if(reg.tipo_dia === 'falta_injustificada'){
-      trabalhado = reg.descontar_falta ? 0 : f.carga_horaria_diaria_min;
-      noturno = 0;
-    }else{
-      trabalhado = calcularMinutosTrabalhados(reg);
-      noturno = calcularMinutosNoturnos(reg);
-    }
+    const { trabalhado, noturno, saldoDia } = calcularDiaBancoHoras(reg, f.carga_horaria_diaria_min);
     const noturnoConvertido = calcularMinutosNoturnosConvertidos(noturno);
-    const saldoDia = trabalhado - f.carga_horaria_diaria_min;
     acumulado += saldoDia;
     return { reg, trabalhado, noturno, noturnoConvertido, saldoDia, acumuladoAteAqui: acumulado };
   });
@@ -13424,8 +13460,9 @@ function renderBancoHoras(){
     const noturnoPeriodo = linhasExibidas.reduce((s,l)=>s+l.noturno, 0);
     const noturnoConvertidoPeriodo = linhasExibidas.reduce((s,l)=>s+l.noturnoConvertido, 0);
     resumoPeriodo.style.display = 'flex';
+    const qtdFerias = linhasExibidas.filter(l=>l.reg.tipo_dia==='ferias').length;
     const qtdFeriados = linhasExibidas.filter(l=>l.reg.trabalhou_feriado).length;
-    resumoPeriodo.innerHTML = `<span>Período · ${linhasExibidas.length} ${linhasExibidas.length===1?'dia':'dias'} · Trabalhado ${fmtMinutos(trabalhadoPeriodo)} · Feriados trabalhados ${qtdFeriados} · Noturno ${fmtMinutos(noturnoPeriodo)} · Not. Convertido ${fmtMinutos(noturnoConvertidoPeriodo)}</span>`;
+    resumoPeriodo.innerHTML = `<span>Período · ${linhasExibidas.length} ${linhasExibidas.length===1?'dia':'dias'} · Trabalhado ${fmtMinutos(trabalhadoPeriodo)} · Feriados trabalhados ${qtdFeriados}${qtdFerias ? ' · Férias ' + qtdFerias + (qtdFerias===1 ? ' dia' : ' dias') : ''} · Noturno ${fmtMinutos(noturnoPeriodo)} · Not. Convertido ${fmtMinutos(noturnoConvertidoPeriodo)}</span>`;
   }else{
     resumoPeriodo.style.display = 'none';
   }
@@ -13442,6 +13479,7 @@ function renderBancoHoras(){
 
   const horaOuTraco = v => v ? v.slice(0,5) : '—';
   const rotuloFalta = reg => {
+    if(reg.tipo_dia==='ferias') return '<span style="color:var(--gold);font-weight:600;">Férias</span>';
     if(reg.tipo_dia==='falta_justificada') return '<span style="color:var(--muted);font-weight:600;">Falta justificada</span>';
     if(reg.tipo_dia==='falta_injustificada') return reg.descontar_falta
       ? '<span style="color:var(--rust);font-weight:600;">Falta injust. (descontada)</span>'
@@ -13458,7 +13496,7 @@ function renderBancoHoras(){
       <td class="data">${horaOuTraco(l.reg.saida1)}</td>
       <td class="data">${horaOuTraco(l.reg.entrada2)}</td>
       <td class="data">${horaOuTraco(l.reg.saida2)}</td>`}
-      <td class="valor">${fmtMinutos(l.trabalhado)}</td>
+      <td class="valor">${l.reg.tipo_dia==='ferias' ? '—' : fmtMinutos(l.trabalhado)}</td>
       <td class="valor" ${l.noturno>0?'style="color:var(--gold);font-weight:600;"':''}>${l.noturno>0 ? fmtMinutos(l.noturno) : '—'}</td>
       <td class="valor" ${l.noturnoConvertido>0?'style="color:var(--gold);font-weight:600;"':''}>${l.noturnoConvertido>0 ? fmtMinutos(l.noturnoConvertido) : '—'}</td>
       <td class="valor" style="color:${l.saldoDia<0?'var(--rust)':'var(--green)'};">${fmtMinutosSinal(l.saldoDia)}</td>
@@ -13549,6 +13587,7 @@ async function confirmarBhImport(){
     saida1: r.s1,
     entrada2: r.e2 || null,
     saida2: r.s2 || null,
+    tipo_dia: 'normal',
     trabalhou_feriado: false
   }));
   try{
@@ -13580,7 +13619,11 @@ function setBhTipoDia(tipo){
   bhTipoDiaAtual = tipo;
   document.querySelectorAll('#bhTipoDiaToggle .tipo-btn').forEach(b=>b.classList.toggle('active', b.dataset.tipodia===tipo));
 
-  const ehFalta = tipo==='falta_justificada' || tipo==='falta_injustificada';
+  const ehFerias = tipo==='ferias';
+  const ehFalta = ehFerias || tipo==='falta_justificada' || tipo==='falta_injustificada';
+  document.getElementById('bhDataLabel').textContent = ehFerias ? 'Início das férias' : 'Data';
+  document.getElementById('bh_fld_fim').style.display = ehFerias ? '' : 'none';
+  document.getElementById('bhSalvarDiaBtn').textContent = ehFerias ? 'Lançar férias' : 'Salvar dia';
   ['bh_fld_e1','bh_fld_s1','bh_fld_e2','bh_fld_s2'].forEach(id=>{
     document.getElementById(id).style.display = ehFalta ? 'none' : '';
   });
@@ -13588,6 +13631,71 @@ function setBhTipoDia(tipo){
 
   const err = document.getElementById('bhFormErr');
   err.textContent = ehFalta ? 'Preencha ao menos a data.' : 'Preencha ao menos data, Entrada 1 e Saída 1.';
+  err.style.display = 'none';
+  atualizarInfoFerias();
+}
+
+function atualizarInfoFerias(){
+  const info = document.getElementById('bhFeriasInfo');
+  info.style.display = bhTipoDiaAtual==='ferias' ? 'block' : 'none';
+  const inicio = document.getElementById('bh_data').value;
+  const fim = document.getElementById('bh_data_fim').value;
+  const dias = inicio && fim && fim >= inicio ? datasDoPeriodo(inicio, fim).length : 0;
+  info.textContent = (dias ? dias + (dias===1 ? ' dia corrido' : ' dias corridos') + ' de férias. ' : 'Informe o primeiro e o último dia. ')
+    + 'As férias não alteram o saldo do banco de horas.';
+}
+
+const FERIAS_MAXIMO_DIAS = 60; // só para barrar erro de digitação no ano ou no mês
+
+async function lancarFerias(){
+  const inicio = document.getElementById('bh_data').value;
+  const fim = document.getElementById('bh_data_fim').value;
+  const err = document.getElementById('bhFormErr');
+  const btn = document.getElementById('bhSalvarDiaBtn');
+  const funcionarioId = bhFuncionarioAtualId;
+  const erro = texto => { err.textContent = texto; err.style.display = 'block'; };
+  err.style.display = 'none';
+
+  if(!funcionarioId) return erro('Selecione um funcionário primeiro.');
+  if(!inicio || !fim || fim < inicio) return erro('Preencha o início e o fim das férias, com o fim igual ou depois do início.');
+  const datas = datasDoPeriodo(inicio, fim);
+  if(datas.length > FERIAS_MAXIMO_DIAS) return erro('O período tem ' + datas.length + ' dias. Confira as datas.');
+
+  btn.disabled = true;
+  btn.textContent = 'Lançando…';
+  try{
+    // Consulta o banco na hora: outro computador pode ter lançado ponto nesse período.
+    const { data: existentes, error: erroConsulta } = await sb.from('bh_registros').select('data,tipo_dia')
+      .eq('funcionario_id', funcionarioId).gte('data', inicio).lte('data', fim);
+    if(erroConsulta) return erro('Não foi possível conferir o período: ' + erroConsulta.message);
+    const ocupados = (existentes||[]).filter(r=>r.tipo_dia!=='ferias').map(r=>r.data).sort();
+    if(ocupados.length && !confirm('Já existe ponto ou falta em ' + ocupados.length + (ocupados.length===1 ? ' dia' : ' dias') + ' desse período:\n'
+      + ocupados.slice(0,10).map(fmtData).join(', ') + (ocupados.length>10 ? '…' : '')
+      + '\n\nEsses lançamentos serão apagados e trocados por férias. Continuar?')) return;
+
+    const { data: salvos, error } = await sb.from('bh_registros').upsert(datas.map(data=>({
+      funcionario_id: funcionarioId, data,
+      entrada1: null, saida1: null, entrada2: null, saida2: null,
+      tipo_dia: 'ferias', descontar_falta: true, trabalhou_feriado: false
+    })), { onConflict: 'funcionario_id,data' }).select();
+    if(error) return erro(error.code==='23514'
+      ? 'O banco de dados ainda não aceita férias. Execute o SQL da atualização 1.2.90 no Supabase.'
+      : 'Erro ao lançar férias: ' + error.message);
+
+    if(bhFuncionarioAtualId===funcionarioId){
+      const novas = new Set(datas);
+      bhRegistros = bhRegistros.filter(r=>!novas.has(r.data)).concat(salvos||[]);
+      renderBancoHoras();
+    }
+    document.getElementById('bh_data').value = '';
+    document.getElementById('bh_data_fim').value = '';
+    setBhTipoDia('normal');
+  }catch(e){
+    erro('Não foi possível lançar as férias. Detalhe: ' + (e && e.message ? e.message : e));
+  }finally{
+    btn.disabled = false;
+    btn.textContent = bhTipoDiaAtual==='ferias' ? 'Lançar férias' : 'Salvar dia';
+  }
 }
 
 function setBhDescontar(valor){
@@ -13699,6 +13807,7 @@ async function confirmarLoteFaltas(){
 }
 
 async function salvarRegistroHoras(){
+  if(bhTipoDiaAtual==='ferias') return lancarFerias();
   const data = document.getElementById('bh_data').value;
   const e1 = document.getElementById('bh_e1').value;
   const s1 = document.getElementById('bh_s1').value;
@@ -13764,8 +13873,34 @@ async function excluirRegistroHoras(id){
 
 let excluindoRegistroHorasId = null;
 
+// Período de férias (dias seguidos) a que o registro pertence, ou null.
+function periodoFeriasDoRegistro(id){
+  const reg = bhRegistros.find(r=>r.id===id);
+  if(!reg || reg.tipo_dia!=='ferias') return null;
+  return agruparPeriodos(bhRegistros.filter(r=>r.tipo_dia==='ferias').map(r=>r.data))
+    .find(p=>p.inicio<=reg.data && reg.data<=p.fim) || null;
+}
+
+async function excluirPeriodoFeriasOk(){
+  const periodo = periodoFeriasDoRegistro(excluindoRegistroHorasId);
+  if(!periodo) return;
+  const funcionarioId = bhFuncionarioAtualId;
+  const { error } = await sb.from('bh_registros').delete().eq('funcionario_id', funcionarioId)
+    .eq('tipo_dia', 'ferias').gte('data', periodo.inicio).lte('data', periodo.fim);
+  fecharConfirmacaoHoras();
+  if(error){ alert('Erro ao excluir as férias: ' + error.message); return; }
+  if(bhFuncionarioAtualId!==funcionarioId) return;
+  bhRegistros = bhRegistros.filter(r=>!(r.tipo_dia==='ferias' && r.data>=periodo.inicio && r.data<=periodo.fim));
+  renderBancoHoras();
+}
+
 function confirmarExclusaoRegistroHoras(id){
   excluindoRegistroHorasId = id;
+  const periodo = periodoFeriasDoRegistro(id);
+  const btnPeriodo = document.getElementById('confirmHorasPeriodoBtn');
+  btnPeriodo.style.display = periodo && periodo.dias>1 ? '' : 'none';
+  document.getElementById('confirmHorasDiaBtn').textContent = periodo && periodo.dias>1 ? 'Excluir só este dia' : 'Excluir';
+  if(periodo) btnPeriodo.textContent = 'Excluir as férias inteiras (' + periodo.dias + ' dias)';
   document.getElementById('confirmHorasModal').style.display = 'flex';
 }
 
