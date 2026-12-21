@@ -1,0 +1,25 @@
+RANCHÃO BEBIDAS 1.2.90 - FÉRIAS NO BANCO DE HORAS
+
+Exige o SQL supabase/migrations/20261221223000_ferias_banco_horas.sql antes
+de publicar. Ele só passa a aceitar o tipo "férias"; os registros existentes
+não mudam.
+
+Equipe > Banco de Horas > Lançamentos:
+  - Novo tipo "Férias", ao lado de falta e feriado, com início e fim. Todos os
+    dias corridos do período são lançados de uma vez.
+  - Férias não mexem no saldo e não somam no total trabalhado.
+  - Se já houver ponto ou falta no período, o sistema pergunta antes de trocar.
+  - Ao excluir um dia de férias, dá para excluir o período inteiro.
+  - Colar ponto da planilha sobre um dia de férias ou falta transforma o dia
+    em dia normal. Antes, a falta continuava valendo e as horas não contavam.
+
+Equipe > Banco de Horas > Resumo:
+  - Clicar no nome do colaborador volta a abrir os dados dele. Antes, o clique
+    não fazia nada.
+
+Relatórios: as férias aparecem no relatório completo, no resumo do colaborador
+e no relatório geral da loja, separadas das faltas.
+
+Testes: npm run check:modules, node --test scripts/testar-ferias.cjs,
+        node --test scripts/testar-comercial.cjs,
+        node --test scripts/testar-mapa-delivery.cjs.

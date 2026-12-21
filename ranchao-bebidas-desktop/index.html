@@ -1206,6 +1206,7 @@
               <button type="button" class="tipo-btn" data-tipodia="feriado_trabalhado" onclick="setBhTipoDia('feriado_trabalhado')">Trabalhou no feriado</button>
               <button type="button" class="tipo-btn" data-tipodia="falta_justificada" onclick="setBhTipoDia('falta_justificada')">Falta justificada</button>
               <button type="button" class="tipo-btn" data-tipodia="falta_injustificada" onclick="setBhTipoDia('falta_injustificada')">Falta injustificada</button>
+              <button type="button" class="tipo-btn" data-tipodia="ferias" onclick="setBhTipoDia('ferias')">Férias</button>
             </div>
             <div id="bhDescontarFaltaWrap" style="display:none;margin-top:12px;">
               <label style="display:block;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:6px;">Descontar essas horas do banco de horas?</label>
@@ -1217,13 +1218,15 @@
           </div>
 
           <div class="bh-form" id="bhFormCampos">
-            <div class="fld"><label>Data</label><input id="bh_data" type="date"></div>
+            <div class="fld"><label id="bhDataLabel">Data</label><input id="bh_data" type="date" onchange="atualizarInfoFerias()"></div>
+            <div class="fld" id="bh_fld_fim" style="display:none;"><label>Fim das férias</label><input id="bh_data_fim" type="date" onchange="atualizarInfoFerias()"></div>
             <div class="fld" id="bh_fld_e1"><label>Entrada 1</label><input id="bh_e1" type="time"></div>
             <div class="fld" id="bh_fld_s1"><label>Saída 1</label><input id="bh_s1" type="time"></div>
             <div class="fld" id="bh_fld_e2"><label>Entrada 2</label><input id="bh_e2" type="time"></div>
             <div class="fld" id="bh_fld_s2"><label>Saída 2</label><input id="bh_s2" type="time"></div>
-            <button class="addbtn" onclick="salvarRegistroHoras()">Salvar dia</button>
+            <button class="addbtn" id="bhSalvarDiaBtn" onclick="salvarRegistroHoras()">Salvar dia</button>
           </div>
+          <div id="bhFeriasInfo" style="display:none;padding:0 20px 14px;font-size:12px;color:var(--muted);"></div>
           <div class="formerr" id="bhFormErr">Preencha ao menos data, Entrada 1 e Saída 1.</div>
 
           <button type="button" class="importbtn" onclick="toggleBhImport()" style="margin:0 20px 18px;width:calc(100% - 40px);">📋 Colar de planilha (vários dias de uma vez)</button>
@@ -1285,7 +1288,7 @@
               </div>
               <div class="bh-report-card">
                 <h3>Resumo de ocorrências</h3>
-                <p>Apresenta o resumo de feriados trabalhados e horas noturnas, sem detalhar cada registro.</p>
+                <p>Apresenta o resumo de feriados trabalhados, férias e horas noturnas, sem detalhar cada registro.</p>
                 <div class="bh-report-actions">
                   <button type="button" class="filter-btn foto-btn" onclick="exportarExcelHorasResumo()">📊 Baixar Excel</button>
                   <button type="button" class="filter-btn foto-btn" onclick="exportarPdfHorasResumo()">📄 Baixar PDF</button>
@@ -1293,7 +1296,7 @@
               </div>
               <div class="bh-report-card">
                 <h3>Relatório geral da loja</h3>
-                <p>Compara horas noturnas, faltas e feriados trabalhados de todos os colaboradores no período.</p>
+                <p>Compara horas noturnas, faltas, feriados trabalhados e férias de todos os colaboradores no período.</p>
                 <div class="bh-report-actions">
                   <button type="button" class="filter-btn" onclick="abrirRelatorioNoturno()">🌙 Abrir relatório geral</button>
                 </div>
@@ -3558,12 +3561,12 @@
       </div>
       <div class="tablewrap" style="max-height:420px;overflow-y:auto;">
         <table class="ledger">
-          <thead><tr><th>Colaborador</th><th>Cargo</th><th style="text-align:right">Horas noturnas</th><th style="text-align:right">Horas noturnas convertidas</th><th>Faltas justificadas</th><th>Faltas injustificadas</th><th>Trabalhou no feriado</th></tr></thead>
+          <thead><tr><th>Colaborador</th><th>Cargo</th><th style="text-align:right">Horas noturnas</th><th style="text-align:right">Horas noturnas convertidas</th><th>Faltas justificadas</th><th>Faltas injustificadas</th><th>Trabalhou no feriado</th><th>Férias</th></tr></thead>
           <tbody id="relNoturnoBody"></tbody>
         </table>
       </div>
     </div>
-    <div class="empty" id="relNoturnoVazio" style="display:none;">Nenhum colaborador com horas noturnas ou faltas nesse período.</div>
+    <div class="empty" id="relNoturnoVazio" style="display:none;">Nenhum colaborador com horas noturnas, faltas ou férias nesse período.</div>
     <p class="modal-sub" id="relNoturnoCarregando" style="display:none;">Calculando…</p>
   </div>
 </div>
@@ -3573,7 +3576,8 @@
     <h2>Excluir registro do dia?</h2>
     <p class="modal-sub">Essa ação não pode ser desfeita.</p>
     <div class="modal-actions">
-      <button class="addbtn" style="background:var(--rust);" onclick="confirmarExclusaoRegistroHorasOk()">Excluir</button>
+      <button class="addbtn" id="confirmHorasDiaBtn" style="background:var(--rust);" onclick="confirmarExclusaoRegistroHorasOk()">Excluir</button>
+      <button class="addbtn" id="confirmHorasPeriodoBtn" style="display:none;background:var(--rust);" onclick="excluirPeriodoFeriasOk()">Excluir as férias inteiras</button>
       <button class="cancelbtn" onclick="fecharConfirmacaoHoras()">Cancelar</button>
     </div>
   </div>
