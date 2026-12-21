@@ -13,6 +13,10 @@ Equipe > Banco de Horas > Lançamentos:
   - Colar ponto da planilha sobre um dia de férias ou falta transforma o dia
     em dia normal. Antes, a falta continuava valendo e as horas não contavam.
 
+Equipe > Banco de Horas > Resumo:
+  - Clicar no nome do colaborador volta a abrir os dados dele. Antes, o clique
+    não fazia nada.
+
 Relatórios: as férias aparecem no relatório completo, no resumo do colaborador
 e no relatório geral da loja, separadas das faltas.
 

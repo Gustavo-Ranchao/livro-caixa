@@ -3481,7 +3481,7 @@ function renderResumoGeralBancoHoras(){
   })).sort((a,b)=>a.saldo-b.saldo);
 
   el.innerHTML = linhas.map(l=>`
-    <div class="contest-row" style="grid-template-columns:1fr 1fr 110px;cursor:pointer;" onclick="selecionarFuncionario(${l.id})">
+    <div class="contest-row" style="grid-template-columns:1fr 1fr 110px;cursor:pointer;" onclick="selecionarFuncionario('${l.id}')">
       <div class="campo"><span class="lbl-mobile">Nome</span><span>${escapeHtml(l.nome)}${String(l.id)===String(bhFuncionarioAtualId) ? ' •' : ''}</span></div>
       <div class="campo"><span class="lbl-mobile">Cargo</span><span>${escapeHtml((l.cargo||'—').toUpperCase())}</span></div>
       <div class="campo" style="text-align:right;"><span class="lbl-mobile">Saldo</span><span style="font-family:var(--font-mono);color:${l.saldo<0?'var(--rust)':(l.saldo>0?'var(--green)':'var(--muted)')};">${fmtMinutosSinal(l.saldo)}</span></div>
