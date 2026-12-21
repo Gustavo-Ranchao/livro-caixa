@@ -1,0 +1,15 @@
+RANCHÃO BEBIDAS 1.2.91 - DIFERENÇA DE CAIXA POR COLABORADOR
+
+Não exige SQL. Usa o colaborador já informado em cada registro.
+
+Financeiro > Diferença de Caixa:
+  - Novo quadro "Por colaborador(a)", com registros, total que faltou, total
+    que sobrou e diferença líquida de cada pessoa.
+  - O quadro segue os filtros de mês e colaborador do histórico.
+  - Os totais gerais continuam no topo da tela.
+
+PDF: o mesmo quadro aparece antes da lista de registros. Os totais gerais
+continuam no final.
+
+Testes: npm run check:modules, node --test scripts/testar-diferenca-caixa.cjs,
+        node --test scripts/testar-ferias.cjs.

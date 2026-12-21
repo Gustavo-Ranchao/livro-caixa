@@ -5241,6 +5241,35 @@ function exportarExcelDiferencaCaixa(){
   XLSX.writeFile(wb,'diferenca-caixa-'+(difFiltroMesAtual||'todos')+'.xlsx');
 }
 
+function resumoDiferencaPorColaborador(lista){
+  const grupos=new Map();
+  lista.forEach(d=>{
+    const chave=d.funcionario_id||d.nome_colaborador;
+    const g=grupos.get(chave)||{registros:0,faltaCent:0,sobraCent:0};
+    g.nome=d.nome_colaborador||'—';
+    g.registros++;
+    g[d.tipo==='falta'?'faltaCent':'sobraCent']+=Math.round(Number(d.valor||0)*100);
+    grupos.set(chave,g);
+  });
+  return [...grupos.values()]
+    .map(g=>({nome:g.nome,registros:g.registros,falta:g.faltaCent/100,sobra:g.sobraCent/100,liquida:(g.sobraCent-g.faltaCent)/100}))
+    .sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+}
+
+function renderDiferencaPorColaborador(lista){
+  const resumo=resumoDiferencaPorColaborador(lista);
+  document.getElementById('difPorColaborador').style.display=resumo.length?'block':'none';
+  document.getElementById('difPorColaboradorBody').innerHTML=resumo.map(g=>`
+    <tr>
+      <td class="contato" title="${escapeHtml(g.nome)}">${escapeHtml(g.nome)}</td>
+      <td data-rotulo="Registros" style="text-align:right;">${g.registros}</td>
+      <td class="valor" data-rotulo="Faltou" style="color:var(--rust);">${brl(g.falta)}</td>
+      <td class="valor" data-rotulo="Sobrou" style="color:var(--green);">${brl(g.sobra)}</td>
+      <td class="valor" data-rotulo="Diferença líquida" style="font-weight:700;">${brl(g.liquida)}</td>
+    </tr>
+  `).join('');
+}
+
 function exportarPdfDiferencaCaixa(){
   const lista=registrosExportacaoDiferencaCaixa();if(!lista)return;
   if(!window.jspdf||!window.jspdf.jsPDF){alert('Recurso de PDF não carregado.');return;}
@@ -5251,7 +5280,9 @@ function exportarPdfDiferencaCaixa(){
   const colab=difColaboradores.find(f=>String(f.id)===String(id));
   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('Diferença de Caixa',14,18);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text((NOMES_LOJA[lojaAtual]||lojaAtual)+' • '+nomePeriodoDiferencaCaixa()+(colab?' • '+colab.nome:''),14,25);
-  doc.autoTable({startY:32,head:[['Data','Colaborador(a)','Tipo','Valor']],body:lista.map(d=>[fmtData(d.data),d.nome_colaborador,d.tipo==='falta'?'Faltou':'Sobrou',brl(d.valor)]),theme:'grid',styles:{fontSize:8.5},headStyles:{fillColor:[35,55,84]},columnStyles:{3:{halign:'right'}}});
+  const direita={halign:'right'};
+  doc.autoTable({startY:32,head:[['Colaborador(a)',{content:'Registros',styles:direita},{content:'Faltou',styles:direita},{content:'Sobrou',styles:direita},{content:'Diferença líquida',styles:direita}]],body:resumoDiferencaPorColaborador(lista).map(g=>[g.nome,g.registros,brl(g.falta),brl(g.sobra),brl(g.liquida)]),theme:'grid',styles:{fontSize:8.5},headStyles:{fillColor:[35,55,84]},columnStyles:{1:direita,2:direita,3:direita,4:{halign:'right',fontStyle:'bold'}}});
+  doc.autoTable({startY:doc.lastAutoTable.finalY+8,head:[['Data','Colaborador(a)','Tipo','Valor']],body:lista.map(d=>[fmtData(d.data),d.nome_colaborador,d.tipo==='falta'?'Faltou':'Sobrou',brl(d.valor)]),theme:'grid',styles:{fontSize:8.5},headStyles:{fillColor:[35,55,84]},columnStyles:{3:{halign:'right'}}});
   const y=doc.lastAutoTable.finalY+9;doc.setFont('helvetica','bold');doc.text('Total faltou: '+brl(totalFalta),14,y);doc.text('Total sobrou: '+brl(totalSobra),75,y);doc.text('Diferença líquida: '+brl(totalSobra-totalFalta),137,y);
   doc.save('diferenca-caixa-'+(difFiltroMesAtual||'todos')+'.pdf');
 }
@@ -5276,6 +5307,7 @@ function renderDiferencasCaixa(){
   document.getElementById('difTotalFalta').textContent = brl(totalFalta);
   document.getElementById('difTotalSobra').textContent = brl(totalSobra);
   document.getElementById('difLiquida').textContent = brl(totalSobra - totalFalta);
+  renderDiferencaPorColaborador(ordenado);
 
   const body = document.getElementById('difBody');
   const empty = document.getElementById('difEmpty');
