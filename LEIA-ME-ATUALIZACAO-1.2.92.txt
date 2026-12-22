@@ -1,0 +1,24 @@
+RANCHÃO BEBIDAS 1.2.92 - CONTROLE DE UNIFORMES (CAMISETAS)
+
+Exige o SQL supabase/migrations/20261222210000_uniformes.sql antes de publicar.
+Ele só cria duas tabelas novas; os registros existentes não mudam.
+
+Equipe > Uniformes (tela nova):
+  - Entrega de camisetas: manga longa (R$ 65,00) e gola redonda, manga curta
+    (R$ 55,00). O valor pode ser mudado em cada entrega e fica guardado nela.
+  - Ao escolher o colaborador, o termo de entrega é preenchido com nome, CPF,
+    cargo e admissão do cadastro. "Salvar e gerar termo" baixa o PDF.
+  - Lista por colaborador com o que falta devolver e o valor.
+  - Baixa total ou parcial: devolvida, gasta ou perdida sem cobrança e, depois
+    do desligamento, descontada no acerto. Toda baixa pode ser desfeita.
+
+Equipe > Colaboradores:
+  - Ao inativar, o sistema mostra as camisetas que faltam e o valor do desconto.
+    Só mostra: nada é lançado na folha e a inativação não é bloqueada.
+  - Colaborador com camisetas registradas não pode ser excluído, só inativado.
+  - Correção: editar um colaborador apagava o cargo dele ao salvar.
+
+O estoque de camisetas guardadas na loja não é controlado nesta versão.
+
+Testes: npm run check:modules, node --test scripts/testar-uniformes.cjs,
+        node scripts/testar-banco-uniformes.mjs (com @electric-sql/pglite@0.6.3).

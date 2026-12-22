@@ -14,7 +14,7 @@ let ultimaConsultaGeografica = 0;
 const MODULOS_PERMITIDOS = new Set([
   'checklist','duvidas','manutencao','agenda','contasPagar','despesasFixas','comprovantes','leituraComprovantes',
   'diferencaCaixa','fluxoCaixa','pagamentos','pagamentoCaixa','contratos','vendasComCusto','metasVendas','vendasDelivery',
-  'folha','orcamentos','tabelaPrecos','novaVenda','gerenciarVendas','clientesVendas','precosVendas','bancoHoras','compras','produtosEstoque','colaboradores','aniversarios','empresa','fornecedores','contasBancarias',
+  'folha','orcamentos','tabelaPrecos','novaVenda','gerenciarVendas','clientesVendas','precosVendas','bancoHoras','compras','produtosEstoque','colaboradores','uniformes','aniversarios','empresa','fornecedores','contasBancarias',
   'inventario','controleEstoque','contagensEstoque','ocorrenciasEntregas','combinacaoPagamentos'
 ]);
 const TITULOS_MODULOS = {
@@ -25,7 +25,7 @@ const TITULOS_MODULOS = {
   vendasDelivery:'Vendas Delivery',orcamentos:'Orçamentos',tabelaPrecos:'Comparar Preços entre Lojas',novaVenda:'Cadastrar Venda',
   gerenciarVendas:'Gerenciar Vendas',clientesVendas:'Clientes',precosVendas:'Tabelas de Preços',produtosEstoque:'Produtos e Estoque',compras:'Compras',
   inventario:'Inventário',controleEstoque:'Controle de Estoque',contagensEstoque:'Contagens de Estoque',ocorrenciasEntregas:'Ocorrências de Entregas',
-  folha:'Folha de pagamento',bancoHoras:'Banco de Horas',colaboradores:'Colaboradores',aniversarios:'Aniversários',empresa:'Empresa',fornecedores:'Fornecedores',
+  folha:'Folha de pagamento',bancoHoras:'Banco de Horas',colaboradores:'Colaboradores',uniformes:'Uniformes',aniversarios:'Aniversários',empresa:'Empresa',fornecedores:'Fornecedores',
   contasBancarias:'Contas Bancárias'
 };
 

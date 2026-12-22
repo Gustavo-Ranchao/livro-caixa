@@ -69,6 +69,7 @@ function trocarLoja(l){
   document.getElementById('bhSemFuncionario').style.display = 'block';
   document.getElementById('bhConteudo').style.display = 'none';
   if(viewAtual === 'folha') fpCarregar();
+  if(viewAtual === 'uniformes') unAbrir();
   if(viewAtual === 'bancoHoras'){
     carregarFuncionarios();
   }
@@ -469,7 +470,7 @@ const BACKUP_TABELAS = ['folhas_gerenciais',
   'configuracoes','recibos_configuracoes','bh_funcionarios','compras_empresas','compras_marcas','fornecedores','compras_produtos',
   'pagamentos','pagamentos_caixa_tipos','despesas_fixas','despesas_fixas_puladas','lancamentos','comprovantes','fluxo_caixa_contas',
   'fluxo_caixa_saldos','fluxo_caixa_lancamentos','caixa_diferencas','checklist_itens','checklist_execucoes','bh_registros',
-  'bh_atestados','vendas_delivery','delivery_localizacoes','vendas_itens','metas_vendas_config','metas_vendas_dias','controle_estoque_mensal','estoque_inventarios','contagens_estoque',
+  'bh_atestados','uniformes_entregas','uniformes_baixas','vendas_delivery','delivery_localizacoes','vendas_itens','metas_vendas_config','metas_vendas_dias','controle_estoque_mensal','estoque_inventarios','contagens_estoque',
   'contagens_estoque_itens','comb_pag_compras','comb_pag_pagamentos','pagamentos_caixa','pagamentos_caixa_memoria',
   'recibos','contracheques','orcamentos','tabela_precos','tabela_precos_categorias','produtos_estoque','produtos_importacoes',
   'tabelas_vendas','precos_vendas','clientes_vendas','vendas_produtos','vendas_produtos_itens','pagamentos_vendas','vendas_produtos_sequencias','agenda_lembretes','duvidas','manutencoes','manutencoes_arquivos','leituras_comprovantes','ocorrencias_entregas','ocorrencias_entregas_itens','historico_alteracoes'
@@ -612,7 +613,7 @@ async function restaurarBackupSelecionado(){
 
 const HISTORICO_TABELAS_NOMES={
   tabelas_vendas:'Tabelas comerciais',precos_vendas:'Preços comerciais',pagamentos_vendas:'Recebimentos comerciais',
-  configuracoes:'Configurações',recibos_configuracoes:'Dados da empresa',bh_funcionarios:'Colaboradores',bh_registros:'Banco de horas',bh_atestados:'Atestados',
+  configuracoes:'Configurações',recibos_configuracoes:'Dados da empresa',bh_funcionarios:'Colaboradores',bh_registros:'Banco de horas',bh_atestados:'Atestados',uniformes_entregas:'Entrega de uniformes',uniformes_baixas:'Baixa de uniformes',
   lancamentos:'Contas a pagar e receber',comprovantes:'Comprovantes',fluxo_caixa_contas:'Contas do fluxo de caixa',fluxo_caixa_saldos:'Saldos do fluxo de caixa',fluxo_caixa_lancamentos:'Fluxo de caixa',
   caixa_diferencas:'Diferença de caixa',checklist_itens:'Itens do checklist',checklist_execucoes:'Checklist',compras_empresas:'Empresas de compras',compras_marcas:'Marcas',fornecedores:'Fornecedores',
   compras_produtos:'Produtos de compras',controle_estoque_mensal:'Controle de estoque',estoque_inventarios:'Inventário de estoque',contagens_estoque:'Contagens de estoque',contagens_estoque_itens:'Itens da contagem',
@@ -3249,7 +3250,7 @@ function exportarImagemMetaEquipe(){
   ctx.textAlign='center';ctx.fillStyle='#53647b';ctx.font='500 18px Arial';ctx.fillText('Vamos juntos alcançar nossa meta!',largura/2,1310);const link=document.createElement('a');link.href=canvas.toDataURL('image/png');link.download='meta-equipe-'+lojaAtual+'-'+mes+'.png';link.click();
 }
 
-const VIEWS = ['folha','checklist','duvidas','manutencao','agenda','contasPagar','despesasFixas','comprovantes','leituraComprovantes','diferencaCaixa','fluxoCaixa','pagamentos','pagamentoCaixa','contratos','vendasComCusto','metasVendas','vendasDelivery','orcamentos','tabelaPrecos','novaVenda','gerenciarVendas','clientesVendas','precosVendas','produtosEstoque','bancoHoras','compras','ocorrenciasEntregas','colaboradores','aniversarios','empresa','fornecedores','contasBancarias','inventario','controleEstoque','contagensEstoque','combinacaoPagamentos'];
+const VIEWS = ['folha','checklist','duvidas','manutencao','agenda','contasPagar','despesasFixas','comprovantes','leituraComprovantes','diferencaCaixa','fluxoCaixa','pagamentos','pagamentoCaixa','contratos','vendasComCusto','metasVendas','vendasDelivery','orcamentos','tabelaPrecos','novaVenda','gerenciarVendas','clientesVendas','precosVendas','produtosEstoque','bancoHoras','compras','ocorrenciasEntregas','colaboradores','uniformes','aniversarios','empresa','fornecedores','contasBancarias','inventario','controleEstoque','contagensEstoque','combinacaoPagamentos'];
 let colabCarregado = false;
 const PARAMETROS_JANELA = new URLSearchParams(location.search);
 const EH_JANELA_MODULO = PARAMETROS_JANELA.get('janelaModulo')==='1';
@@ -3263,7 +3264,7 @@ const TITULOS_JANELAS = {folha:'Folha de pagamento',
   vendasComCusto:'Vendas com Custo',metasVendas:'Metas de Vendas',vendasDelivery:'Vendas Delivery',orcamentos:'Orçamentos',tabelaPrecos:'Comparar Preços entre Lojas',novaVenda:'Cadastrar Venda',
   gerenciarVendas:'Gerenciar Vendas',clientesVendas:'Clientes',precosVendas:'Tabelas de Preços',produtosEstoque:'Produtos e Estoque',compras:'Compras',
   inventario:'Inventário',controleEstoque:'Controle de Estoque',contagensEstoque:'Contagens de Estoque',ocorrenciasEntregas:'Ocorrências de Entregas',bancoHoras:'Banco de Horas',
-  colaboradores:'Colaboradores',aniversarios:'Aniversários',empresa:'Empresa',fornecedores:'Fornecedores',contasBancarias:'Contas Bancárias'
+  colaboradores:'Colaboradores',uniformes:'Uniformes',aniversarios:'Aniversários',empresa:'Empresa',fornecedores:'Fornecedores',contasBancarias:'Contas Bancárias'
 };
 
 async function abrirModuloEmJanela(view,tipo=''){
@@ -3298,11 +3299,11 @@ const CATEGORIA_POR_VIEW = {folha:'equipe',
   vendasComCusto:'vendas', metasVendas:'vendas', vendasDelivery:'vendas', orcamentos:'vendas', tabelaPrecos:'comprasEstoque', novaVenda:'vendas',
   gerenciarVendas:'vendas', clientesVendas:'vendas', precosVendas:'vendas',
   compras:'comprasEstoque', produtosEstoque:'comprasEstoque', inventario:'comprasEstoque', controleEstoque:'comprasEstoque', contagensEstoque:'comprasEstoque', ocorrenciasEntregas:'comprasEstoque',
-  bancoHoras:'equipe', colaboradores:'equipe', aniversarios:'equipe',
+  bancoHoras:'equipe', colaboradores:'equipe', uniformes:'equipe', aniversarios:'equipe',
   empresa:'cadastros', fornecedores:'cadastros', contasBancarias:'cadastros',
   checklist:'checklist', duvidas:'duvidas', manutencao:'manutencao', agenda:'agenda'
 };
-const VIEW_IDS = {folha:'viewFolha', checklist:'viewChecklist', duvidas:'viewDuvidas', manutencao:'viewManutencao', agenda:'viewAgenda', contasPagar:'viewContasPagar', despesasFixas:'viewDespesasFixas', comprovantes:'viewComprovantes', leituraComprovantes:'viewLeituraComprovantes', diferencaCaixa:'viewDiferencaCaixa', fluxoCaixa:'viewFluxoCaixa', pagamentos:'viewPagamentos', pagamentoCaixa:'viewPagamentoCaixa', contratos:'viewContratos', vendasComCusto:'viewVendasComCusto', metasVendas:'viewMetasVendas', vendasDelivery:'viewVendasDelivery', orcamentos:'viewOrcamentos', tabelaPrecos:'viewTabelaPrecos', novaVenda:'viewNovaVenda', gerenciarVendas:'viewGerenciarVendas', clientesVendas:'viewClientesVendas', precosVendas:'viewPrecosVendas', produtosEstoque:'viewProdutosEstoque', bancoHoras:'viewBancoHoras', compras:'viewCompras', ocorrenciasEntregas:'viewOcorrenciasEntregas', colaboradores:'viewColaboradores', aniversarios:'viewAniversarios', empresa:'viewEmpresa', fornecedores:'viewFornecedores', contasBancarias:'viewContasBancarias', inventario:'viewInventario', controleEstoque:'viewControleEstoque', contagensEstoque:'viewContagensEstoque', combinacaoPagamentos:'viewCombinacaoPagamentos' };
+const VIEW_IDS = {folha:'viewFolha', checklist:'viewChecklist', duvidas:'viewDuvidas', manutencao:'viewManutencao', agenda:'viewAgenda', contasPagar:'viewContasPagar', despesasFixas:'viewDespesasFixas', comprovantes:'viewComprovantes', leituraComprovantes:'viewLeituraComprovantes', diferencaCaixa:'viewDiferencaCaixa', fluxoCaixa:'viewFluxoCaixa', pagamentos:'viewPagamentos', pagamentoCaixa:'viewPagamentoCaixa', contratos:'viewContratos', vendasComCusto:'viewVendasComCusto', metasVendas:'viewMetasVendas', vendasDelivery:'viewVendasDelivery', orcamentos:'viewOrcamentos', tabelaPrecos:'viewTabelaPrecos', novaVenda:'viewNovaVenda', gerenciarVendas:'viewGerenciarVendas', clientesVendas:'viewClientesVendas', precosVendas:'viewPrecosVendas', produtosEstoque:'viewProdutosEstoque', bancoHoras:'viewBancoHoras', compras:'viewCompras', ocorrenciasEntregas:'viewOcorrenciasEntregas', colaboradores:'viewColaboradores', uniformes:'viewUniformes', aniversarios:'viewAniversarios', empresa:'viewEmpresa', fornecedores:'viewFornecedores', contasBancarias:'viewContasBancarias', inventario:'viewInventario', controleEstoque:'viewControleEstoque', contagensEstoque:'viewContagensEstoque', combinacaoPagamentos:'viewCombinacaoPagamentos' };
 
 let categoriaMenuAberta = null;
 
@@ -3417,6 +3418,8 @@ async function mudarViewPrincipal(view){
     await abrirOcorrenciasEntregas();
   }else if(view==='colaboradores'){
     await carregarColaboradores();
+  }else if(view==='uniformes'){
+    await unAbrir();
   }else if(view==='aniversarios'){
     await carregarColaboradores();
     renderAniversarios();
@@ -3769,7 +3772,7 @@ function abrirEditarColaborador(id, loja){
   document.getElementById('func_cpf').value = f.cpf || '';
   document.getElementById('func_data_admissao').value = f.data_admissao || '';
   document.getElementById('func_data_nascimento').value = f.data_nascimento || '';
-  document.getElementById('func_cargo').value = f.cargo ? f.cargo.toUpperCase() : '';
+  document.getElementById('func_cargo').value = f.cargo || '';
   document.getElementById('func_data_desligamento').value = f.data_desligamento || '';
   document.getElementById('func_data_desligamento').disabled = f.ativo!==false;
   escalaSelecionada = f.tipo_escala || 'normal';
@@ -3900,6 +3903,7 @@ function abrirAlteracaoSituacaoColaborador(id,loja,ativar){
   document.getElementById('inativarFuncData').value=f.data_desligamento||todayStr();
   const btn=document.getElementById('inativarFuncConfirmBtn');btn.textContent=ativar?'Reativar colaborador':'Inativar colaborador';btn.style.background=ativar?'var(--green)':'var(--rust)';
   document.getElementById('inativarFuncErr').style.display='none';document.getElementById('inativarFuncModal').style.display='flex';
+  if(ativar)document.getElementById('inativarFuncUniformes').style.display='none';else unAvisarDesligamento(id);
 }
 
 function fecharInativarFuncionario(){document.getElementById('inativarFuncModal').style.display='none';alterarSituacaoColabId=null;}
@@ -13995,7 +13999,7 @@ async function confirmarExclusaoFuncionario(){
 
     const { error } = await sb.from('bh_funcionarios').delete().eq('id', excluindoColabId);
     if(error){
-      err.textContent = 'Erro ao excluir: ' + error.message;
+      err.textContent = error.code==='23503' ? 'Este colaborador tem camisetas registradas em Uniformes. Inative em vez de excluir.' : 'Erro ao excluir: ' + error.message;
       err.style.display = 'block';
       return;
     }
