@@ -743,6 +743,7 @@
 <link rel="stylesheet" href="assets/modulos/clientes-vendas.css">
 <link rel="stylesheet" href="assets/modulos/venda-editor.css">
 <link rel="stylesheet" href="assets/modulos/gerenciar-vendas.css">
+<link rel="stylesheet" href="assets/modulos/uniformes.css">
 </head>
 <body>
 
@@ -881,6 +882,7 @@
       <button class="top-module-btn" data-category="equipe" data-view="folha" onclick="mudarViewPrincipal('folha')"><span class="top-module-icon">▤</span>Folha de pagamento</button>
       <button class="top-module-btn" data-category="equipe" data-view="bancoHoras" onclick="mudarViewPrincipal('bancoHoras')"><span class="top-module-icon">🕐</span>Banco de Horas</button>
       <button class="top-module-btn" data-category="equipe" data-view="colaboradores" onclick="mudarViewPrincipal('colaboradores')"><span class="top-module-icon">👥</span>Colaboradores</button>
+      <button class="top-module-btn" data-category="equipe" data-view="uniformes" onclick="mudarViewPrincipal('uniformes')"><span class="top-module-icon">👕</span>Uniformes</button>
       <button class="top-module-btn" data-category="equipe" data-view="aniversarios" onclick="mudarViewPrincipal('aniversarios')"><span class="top-module-icon">🎂</span>Aniversários</button>
       <button class="top-module-btn" data-category="cadastros" data-view="empresa" onclick="mudarViewPrincipal('empresa')"><span class="top-module-icon">🏢</span>Empresa</button>
       <button class="top-module-btn" data-category="cadastros" data-view="fornecedores" onclick="mudarViewPrincipal('fornecedores')"><span class="top-module-icon">🚚</span>Fornecedores</button>
@@ -1446,6 +1448,58 @@
             <tbody id="colabBody2"></tbody>
           </table></div>
           <div class="empty" id="colabEmpty2" style="display:none;">Nenhum colaborador cadastrado na Loja 02.</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="viewUniformes" style="display:none;">
+      <div class="bh-module-head">
+        <div><h1>👕 Uniformes</h1><p>Camisetas entregues aos colaboradores e o que ainda falta devolver.</p></div>
+      </div>
+      <div class="formerr" id="unErroGeral" style="margin:0 0 12px;"></div>
+      <div class="bh-resumo">
+        <div class="metric"><div class="lbl">Com a equipe ativa</div><div class="val" id="unTotalAtivos">0</div></div>
+        <div class="metric"><div class="lbl">Desligados sem devolver</div><div class="val" id="unTotalSaidas" style="color:var(--rust);">0</div></div>
+        <div class="metric"><div class="lbl">Valor não devolvido por desligados</div><div class="val" id="unValorSaidas">R$ 0,00</div></div>
+      </div>
+
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-head" style="flex-wrap:wrap;">
+          <h2>Camisetas por colaborador</h2>
+          <div class="bh-filtro-data"><label>Mostrar</label>
+            <select id="unFiltro" onchange="unRender()">
+              <option value="pendentes">Quem está com camisetas</option>
+              <option value="saidas">Desligados sem devolver</option>
+              <option value="todos">Todos</option>
+            </select>
+          </div>
+        </div>
+        <div class="tablewrap">
+          <table class="ledger">
+            <thead><tr><th>Colaborador(a)</th><th>Situação</th><th style="text-align:right">Manga longa</th><th style="text-align:right">Gola redonda</th><th style="text-align:right">Falta devolver</th><th style="text-align:right">Valor</th><th></th></tr></thead>
+            <tbody id="unBody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="unVazio" style="display:none;">Nenhuma camiseta para mostrar.</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Nova entrega</h2></div>
+        <div class="un-entrega">
+          <div>
+            <div class="fld"><label>Colaborador(a)</label><select id="unColaborador" onchange="unAtualizarTermo()"><option value="">Selecione</option></select>
+              <div id="unAvisoCadastro" style="font-size:11px;color:var(--rust);margin-top:4px;"></div></div>
+            <div class="fld-row">
+              <div class="fld"><label>Data da entrega</label><input id="unData" type="date" onchange="unAtualizarTermo()"></div>
+              <div class="fld"><label>Responsável pela entrega</label><input id="unResponsavel" placeholder="Quem entregou" oninput="unAtualizarTermo()"></div>
+            </div>
+            <div id="unLinhas"></div>
+            <button type="button" class="importbtn" style="width:auto;margin:0 0 12px;" onclick="unAdicionarLinha()">+ Outro modelo ou tamanho</button>
+            <div class="fld"><label>Observações (opcional)</label><input id="unObservacao" oninput="unAtualizarTermo()"></div>
+            <button type="button" class="addbtn" id="unSalvar" onclick="unSalvarEntrega()">Salvar e gerar termo</button>
+            <div class="formerr" id="unErro"></div>
+          </div>
+          <div class="un-previa" id="unPrevia"></div>
         </div>
       </div>
     </div>
@@ -3207,11 +3261,38 @@
     <h2 id="inativarFuncTitulo">Inativar colaborador?</h2>
     <p class="modal-sub" id="inativarFuncTexto">O cadastro e todo o histórico serão preservados.</p>
     <div class="fld" id="inativarFuncDataWrap"><label>Data de desligamento</label><input id="inativarFuncData" type="date"></div>
+    <div class="un-aviso" id="inativarFuncUniformes" style="display:none;"></div>
     <div class="modal-actions" style="margin-top:16px;">
       <button class="addbtn" id="inativarFuncConfirmBtn" onclick="confirmarAlteracaoSituacaoColaborador()">Inativar colaborador</button>
       <button class="cancelbtn" onclick="fecharInativarFuncionario()">Cancelar</button>
     </div>
     <div class="formerr" id="inativarFuncErr"></div>
+  </div>
+</div>
+
+<div id="unHistoricoModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:620px;">
+    <button class="modal-close" onclick="unFecharHistorico()">✕</button>
+    <h2>Camisetas de <span id="unHistoricoNome"></span></h2>
+    <div id="unHistoricoLista" style="margin-top:14px;"></div>
+  </div>
+</div>
+
+<div id="unBaixaModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:480px;">
+    <button class="modal-close" onclick="unFecharBaixa()">✕</button>
+    <h2>Dar baixa em camisetas</h2>
+    <p class="modal-sub" id="unBaixaNome"></p>
+    <div class="fld"><label>O que aconteceu</label><select id="unBaixaTipo"></select></div>
+    <div class="fld"><label>Data</label><input id="unBaixaData" type="date"></div>
+    <div id="unBaixaLinhas"></div>
+    <div style="text-align:right;font-weight:600;margin:8px 0 12px;" id="unBaixaTotal"></div>
+    <div class="fld"><label>Observação (opcional)</label><input id="unBaixaObs" placeholder="Ex: estado da peça"></div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="addbtn" id="unBaixaSalvar" onclick="unSalvarBaixa()">Salvar</button>
+      <button class="cancelbtn" onclick="unFecharBaixa()">Cancelar</button>
+    </div>
+    <div class="formerr" id="unBaixaErro"></div>
   </div>
 </div>
 
@@ -3995,6 +4076,7 @@
 <script src="assets/modulos/documentos-vendas.js"></script>
 <script src="assets/modulos/mapa-delivery.js"></script>
 <script src="assets/modulos/areas-bairros-mapa.js"></script>
+<script src="assets/modulos/uniformes.js"></script>
 <script src="renderer.js"></script>
 <script src="assets/modulos/integracao-comercial.js"></script>
 </body>
