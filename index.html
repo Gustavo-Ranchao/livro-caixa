@@ -234,6 +234,8 @@
   #colabTable1 th, #colabTable2 th, #contasBancariasTable th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);font-weight:500;padding:8px 16px;background:var(--paper2);}
   #colabTable1 td, #colabTable2 td, #contasBancariasTable td{padding:10px 16px;border-top:1px solid var(--paper3);}
   #colabTable1 th:last-child,#colabTable2 th:last-child,#colabTable1 td:last-child,#colabTable2 td:last-child{position:sticky;right:0;z-index:2;min-width:124px;background:#fff;box-shadow:-7px 0 10px rgba(38,51,43,.06);}
+  #fpRolagem{overflow:auto;max-width:100%;scroll-padding-left:200px;}
+  #fpTabela .fp-nome{position:sticky;left:-1px;z-index:2;background:#fff;box-shadow:-3px 0 #fff,inset -1px 0 var(--line),7px 0 10px rgba(38,51,43,.08);}
   #colabTable1 th:last-child,#colabTable2 th:last-child{z-index:3;background:var(--paper2);}
   #colabTable1 .rowactions,#colabTable2 .rowactions{display:flex;justify-content:flex-end;gap:5px;white-space:nowrap;}
   @media (max-width:900px){ .colab-body{grid-template-columns:1fr;} }
@@ -1106,7 +1108,7 @@
     <div id="viewFolha" style="display:none;">
       <div class="panel"><div class="panel-head"><h2>Folha de pagamento — controle gerencial</h2></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px"><input type="month" id="fpMes" onchange="fpCarregar()"><button class="cancelbtn" onclick="fpImportar(false)">Importar colaboradores</button><button class="cancelbtn" onclick="fpImportar(true)">Copiar mês anterior</button><button class="cancelbtn" onclick="fpAvulso()">+ Avulso</button><button class="addbtn" id="fpSalvar" onclick="fpSalvar()">Salvar</button><button class="cancelbtn" id="fpFechar" onclick="fpFechar()">Fechar folha</button><button class="cancelbtn" onclick="fpExportar(false)">Excel</button><button class="cancelbtn" onclick="fpExportar(true)">PDF</button></div>
-      <div id="fpStatus" style="padding:8px 12px"></div><div style="padding:0 12px 10px;color:var(--muted);font-size:11px">Convênio: use o botão <strong>CV</strong> do colaborador e informe o valor total utilizado. O sistema aplica até R$ 30,00 como Bonificação de Convênio e lança somente o restante como desconto de Convênio.</div><div style="overflow:auto;max-width:100%"><table id="fpTabela" style="border-collapse:collapse;width:100%;font-size:11px;white-space:nowrap"></table></div><div id="fpResumo" style="padding:16px;line-height:2"></div></div>
+      <div id="fpStatus" style="padding:8px 12px"></div><div style="padding:0 12px 10px;color:var(--muted);font-size:11px">Convênio: use o botão <strong>CV</strong> do colaborador e informe o valor total utilizado. O sistema aplica até R$ 30,00 como Bonificação de Convênio e lança somente o restante como desconto de Convênio.</div><div id="fpRolagem"><table id="fpTabela" style="border-collapse:collapse;width:100%;font-size:11px;white-space:nowrap"></table></div><div id="fpResumo" style="padding:16px;line-height:2"></div></div>
     </div>
     <div id="viewBancoHoras" style="display:none;">
       <div class="bh-module-head">

@@ -1,0 +1,19 @@
+RANCHÃO BEBIDAS 1.2.93 - FOLHA DE PAGAMENTO
+
+Não exige SQL. As folhas já salvas continuam com os mesmos valores.
+
+Equipe > Folha de pagamento:
+  - Coluna "Total bruto" (tudo o que foi pago, antes dos descontos) ao lado do
+    "Total líquido" (o que o colaborador recebeu), por pessoa e no rodapé.
+  - Coluna "P.L." (participação nos lucros). Soma no bruto e no líquido e vai
+    para o contracheque como "Participação nos lucros (P.L.)".
+  - O nome do colaborador fica travado à esquerda na rolagem lateral.
+  - Correção: o salvamento automático tirava o cursor do campo em preenchimento.
+  - Excel e PDF saem com as colunas novas.
+
+"Copiar mês anterior" não repete a P.L.: ela começa zerada em cada mês.
+
+Atualize todos os computadores. Uma versão antiga não mostra a P.L. nem a
+considera nos totais, mas não apaga o que foi lançado.
+
+Testes: npm run check:modules, node --test scripts/testar-folha.cjs.
