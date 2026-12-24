@@ -9,6 +9,8 @@ Equipe > Folha de pagamento:
     para o contracheque como "Participação nos lucros (P.L.)".
   - O nome do colaborador fica travado à esquerda na rolagem lateral.
   - Correção: o salvamento automático tirava o cursor do campo em preenchimento.
+  - Correção do botão CV (convênio): o bônus de até R$ 30,00 era contado duas
+    vezes. Agora quem usa R$ 100,00 tem o líquido reduzido em R$ 70,00.
   - Excel e PDF saem com as colunas novas.
 
 "Copiar mês anterior" não repete a P.L.: ela começa zerada em cada mês.

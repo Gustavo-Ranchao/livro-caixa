@@ -35,3 +35,15 @@ test('P.L. soma no bruto e no líquido e volta igual do banco', () => {
   assert.deepEqual(banco, {nome:'ANA', valores:salva, pl:500});
   assert.deepEqual(usar('fpNormalizarLinha(l)', banco), l);
 });
+
+test('Convênio: o bônus de até R$ 30 é contado uma única vez no líquido', () => {
+  const a = fonte.indexOf('function fpAplicarConvenio('), b = fonte.indexOf('function fpTecla(');
+  const c = vm.createContext({});
+  vm.runInContext(fonte.slice(inicio, fim) + fonte.slice(a, b) + ';function fpPronto(){return true}function fpMudou(){}function fpRender(){}', c);
+  const liquido = usado => vm.runInContext(`fp.linhas=[fpNormalizarLinha({valores:[1000]})];fpAplicarConvenio(0,${usado});fpTot(fp.linhas[0])`, c);
+  assert.equal(liquido(100), 930);
+  assert.equal(liquido(30), 1000);
+  assert.equal(liquido(20), 1000);
+  assert.equal(liquido(0), 1000);
+  assert.equal(vm.runInContext('fp.linhas[0].valores[FP_IDX_BONIF_CONVENIO]', c), 0);
+});
