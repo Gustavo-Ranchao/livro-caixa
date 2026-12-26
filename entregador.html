@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src https://qgpkswienjhfkbipiwio.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1e3a66">
+<title>Minha moto — Ranchão Bebidas</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="entregador.css">
+</head>
+<body>
+<header><strong>Ranchão Bebidas</strong><span id="nome"></span></header>
+<main>
+  <p class="aviso erro" id="erro" role="alert" hidden></p>
+  <p class="aviso certo" id="certo" role="status" hidden></p>
+  <section id="telaCarregando"><p class="centro">Carregando…</p></section>
+
+  <section id="telaMensagem" hidden>
+    <h1 id="mensagemTitulo"></h1>
+    <p id="mensagemTexto"></p>
+    <button type="button" id="tentar">Tentar de novo</button>
+  </section>
+
+  <section id="telaSenha" hidden>
+    <h1 id="senhaTitulo"></h1>
+    <p id="senhaTexto"></p>
+    <form id="formSenha">
+      <label for="cpf">CPF</label>
+      <input id="cpf" inputmode="numeric" autocomplete="username" maxlength="14" placeholder="000.000.000-00" required>
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" minlength="6" maxlength="60" required>
+      <div id="repetirArea">
+        <label for="repetir">Repita a senha</label>
+        <input id="repetir" type="password" maxlength="60" autocomplete="new-password">
+      </div>
+      <button type="submit" id="senhaBotao"></button>
+    </form>
+  </section>
+
+  <section id="telaPainel" hidden>
+    <p class="moto" id="moto"></p>
+    <div class="situacao" id="situacao">
+      <strong id="situacaoTitulo"></strong>
+      <span id="situacaoDetalhe"></span>
+      <span class="local">🔧 A troca de óleo é sempre feita na Honda.</span>
+    </div>
+    <form id="formKm" class="cartao">
+      <h2>Quilometragem de hoje</h2>
+      <p id="kmInformada"></p>
+      <label for="km">Km que aparece no painel</label>
+      <input id="km" inputmode="numeric" autocomplete="off" maxlength="7" required>
+      <button type="submit">Salvar quilometragem</button>
+    </form>
+    <button type="button" class="secundario" id="abrirTroca">Troquei o óleo</button>
+    <p class="ultima" id="ultima"></p>
+    <button type="button" class="discreto" id="sair">Sair</button>
+  </section>
+
+  <section id="telaTroca" hidden>
+    <h1>Registrar troca de óleo</h1>
+    <p>A troca é sempre feita na Honda.</p>
+    <form id="formTroca">
+      <label for="trocaData">Data da troca</label>
+      <input id="trocaData" type="date" required>
+      <label for="trocaKm">Quilometragem na troca</label>
+      <input id="trocaKm" inputmode="numeric" autocomplete="off" maxlength="7" required>
+      <span class="rotulo">Foto do painel (obrigatória)</span>
+      <label class="foto" for="foto"><img id="fotoPrevia" alt="Foto do painel" hidden><span id="fotoTexto">📷 Tirar foto do painel</span></label>
+      <input id="foto" class="escondido" type="file" accept="image/*" capture="environment">
+      <button type="submit">Salvar troca de óleo</button>
+      <button type="button" class="secundario" id="voltar">Voltar</button>
+    </form>
+  </section>
+</main>
+<script src="entregador.js"></script>
+</body>
+</html>
