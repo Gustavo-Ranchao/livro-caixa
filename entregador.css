@@ -21,6 +21,7 @@ button:disabled{opacity:.6;}
 .situacao{padding:20px 18px;border-radius:14px;background:#166534;color:#fff;}
 .situacao strong{display:block;font-size:25px;line-height:1.2;}
 .situacao span{display:block;margin-top:6px;}
+.situacao .local{margin-top:12px;font-weight:700;}
 .situacao.proxima{background:#fbbf24;color:#3b2500;}
 .situacao.vencida{background:#b91c1c;}
 .situacao.sem_troca{background:#475569;}

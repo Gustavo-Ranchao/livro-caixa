@@ -24,6 +24,7 @@ entregador.html (página nova, só no site):
     Depois, entra com CPF e senha. Ele vê apenas a própria moto.
   - Informa o km do dia. Informar de novo no mesmo dia corrige o anterior.
   - Registra a troca com data, km e foto do painel obrigatória.
+  - Avisa que a troca de óleo é sempre feita na Honda.
   - Ele não é usuário do sistema e não tem acesso direto ao banco.
   - Colaborador inativado perde o acesso na hora.
 
