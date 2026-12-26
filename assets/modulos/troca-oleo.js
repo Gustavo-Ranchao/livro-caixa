@@ -281,7 +281,8 @@ async function olEnviarFoto(moto, data, arquivo) {
 
 async function olSalvarRegistro() {
   const m = olMotoAtual, tipo = olEl('olRegTipo').value, data = olEl('olRegData').value, km = olLerInteiro(olEl('olRegKm').value);
-  const falha = !data ? 'Informe a data.' : km === null ? 'Informe a quilometragem só com números.' : '';
+  const falha = !data ? 'Informe a data.' : km === null ? 'Informe a quilometragem só com números.'
+    : tipo === 'troca' && !olEl('olRegFoto').files[0] ? 'Escolha a foto do painel da moto.' : '';
   olMostrarErro('olRegErro', falha);
   if (falha) return;
   const btn = olEl('olRegSalvar');

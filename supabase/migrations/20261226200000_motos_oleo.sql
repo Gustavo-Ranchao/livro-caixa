@@ -27,12 +27,13 @@ create table if not exists public.motos_leituras (
   funcionario_id uuid references public.bh_funcionarios(id) on delete restrict,
   freelancer text, -- nome de quem rodou, quando não é colaborador
   tipo text not null check (tipo in ('km','troca')),
-  origem text not null default 'loja' check (origem in ('loja','entregador')),
+  origem text not null default 'loja' check (origem in ('loja','entregador','cadastro')),
   data date not null,
   km integer not null check (km between 0 and 999999),
   foto_caminho text,
   criado_em timestamptz not null default now(),
-  constraint motos_troca_com_foto check (tipo <> 'troca' or origem <> 'entregador' or foto_caminho is not null)
+  -- Toda troca exige foto do painel. Só a última troca antes do cadastro fica sem.
+  constraint motos_troca_com_foto check (tipo <> 'troca' or origem = 'cadastro' or foto_caminho is not null)
 );
 create index if not exists motos_leituras_moto_idx on public.motos_leituras(moto_id, data desc, km desc);
 -- Uma quilometragem do entregador por dia: informar de novo corrige a anterior.
@@ -110,7 +111,8 @@ begin
   end if;
   insert into public.motos (loja, funcionario_id, modelo, placa, intervalo_km, avisar_km)
   values (p_loja, p_funcionario, p_modelo, nullif(btrim(p_placa), ''), p_intervalo, p_avisar) returning id into novo;
-  insert into public.motos_leituras (moto_id, tipo, data, km) values (novo, 'troca', p_data_troca, p_km_troca);
+  insert into public.motos_leituras (moto_id, tipo, origem, data, km)
+  values (novo, 'troca', 'cadastro', p_data_troca, p_km_troca);
   insert into public.motos_leituras (moto_id, tipo, data, km)
   values (novo, 'km', (now() at time zone 'America/Sao_Paulo')::date, p_km_atual);
   return novo;

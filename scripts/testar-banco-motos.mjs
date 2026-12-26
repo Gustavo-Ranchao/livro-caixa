@@ -106,6 +106,7 @@ assert.equal((await loja(livre, 5950, 'ZÉ')).funcionario_id, null);
 assert.equal((await loja(moto, 10060, 'ZÉ')).funcionario_id, null);
 assert.equal((await loja(moto, 10070, null)).funcionario_id, A);
 assert.equal((await situacao()).km_atual, 10070);
+await assert.rejects(um("insert into motos_leituras (moto_id,tipo,data,km) values ($1,'troca',$2,10070)", [moto, hoje]), /motos_troca_com_foto/);
 await papel('service_role');
 assert.equal((await painel(s)).moto.km_hoje, 10000);
 assert.equal((await registrar(s, 'km', 10080)).km_hoje, 10080);
