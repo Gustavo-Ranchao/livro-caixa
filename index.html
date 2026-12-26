@@ -3350,11 +3350,16 @@
     <button class="modal-close" onclick="olFechar('olRegModal')">✕</button>
     <h2>Registrar pela loja</h2>
     <p class="modal-sub" id="olRegNome"></p>
-    <div class="fld"><label>O que registrar</label><select id="olRegTipo"><option value="km">Quilometragem</option><option value="troca">Troca de óleo</option></select></div>
+    <div class="fld"><label>O que registrar</label><select id="olRegTipo" onchange="olAjustarRegistro()"><option value="km">Quilometragem</option><option value="troca">Troca de óleo</option></select></div>
+    <div class="fld-row">
+      <div class="fld"><label>Quem rodou</label><select id="olRegQuem" onchange="olAjustarRegistro()"></select></div>
+      <div class="fld" id="olRegNomeLinha"><label>Nome do freelancer (opcional)</label><input id="olRegFreelancer" maxlength="80"></div>
+    </div>
     <div class="fld-row">
       <div class="fld"><label>Data</label><input id="olRegData" type="date"></div>
       <div class="fld"><label>Quilometragem</label><input id="olRegKm" inputmode="numeric"></div>
     </div>
+    <div class="fld" id="olRegFotoLinha"><label>Foto do painel (opcional)</label><input id="olRegFoto" type="file" accept="image/*"></div>
     <div class="modal-actions" style="margin-top:16px;">
       <button class="addbtn" id="olRegSalvar" onclick="olSalvarRegistro()">Salvar</button>
       <button class="cancelbtn" onclick="olFechar('olRegModal')">Cancelar</button>

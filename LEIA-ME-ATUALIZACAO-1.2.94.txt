@@ -10,6 +10,8 @@ Manutenção > Troca de Óleo das Motos (tela nova):
   - Cadastro da moto de cada entregador, com a última troca e o km atual.
   - Intervalo da troca (1.000 km) e aviso (200 km antes), editáveis por moto.
   - Quanto falta para a próxima troca, histórico e foto do painel.
+  - Freelancer: a moto pode ficar sem colaborador e a loja lança o km e a
+    troca. Em "Registrar", dá para dizer que um freelancer rodou em qualquer moto.
   - Link pessoal do entregador. "Criar novo link" cancela o link e a senha.
 
 entregador.html (página nova, só no site):

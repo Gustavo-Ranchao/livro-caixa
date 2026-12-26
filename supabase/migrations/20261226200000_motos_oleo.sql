@@ -7,7 +7,8 @@ set local lock_timeout = '10s';
 create table if not exists public.motos (
   id uuid primary key default gen_random_uuid(),
   loja text not null check (loja in ('loja1','loja2')),
-  funcionario_id uuid not null references public.bh_funcionarios(id) on delete restrict,
+  -- Vazio: moto de freelancer, sem link; a loja lança a quilometragem.
+  funcionario_id uuid references public.bh_funcionarios(id) on delete restrict,
   modelo text not null check (btrim(modelo) <> ''),
   placa text,
   intervalo_km integer not null default 1000 check (intervalo_km between 100 and 20000),
@@ -24,6 +25,7 @@ create table if not exists public.motos_leituras (
   moto_id uuid not null references public.motos(id) on delete restrict,
   loja text,
   funcionario_id uuid references public.bh_funcionarios(id) on delete restrict,
+  freelancer text, -- nome de quem rodou, quando não é colaborador
   tipo text not null check (tipo in ('km','troca')),
   origem text not null default 'loja' check (origem in ('loja','entregador')),
   data date not null,
@@ -33,8 +35,9 @@ create table if not exists public.motos_leituras (
   constraint motos_troca_com_foto check (tipo <> 'troca' or origem <> 'entregador' or foto_caminho is not null)
 );
 create index if not exists motos_leituras_moto_idx on public.motos_leituras(moto_id, data desc, km desc);
--- Uma quilometragem por dia: informar de novo no mesmo dia corrige a anterior.
-create unique index if not exists motos_leituras_dia_idx on public.motos_leituras(moto_id, data) where tipo = 'km';
+-- Uma quilometragem do entregador por dia: informar de novo corrige a anterior.
+-- A loja pode lançar outras, porque um freelancer pode rodar no mesmo dia.
+create unique index if not exists motos_leituras_dia_idx on public.motos_leituras(moto_id, data) where tipo = 'km' and origem = 'entregador';
 
 -- Link e senha do entregador. Só o banco vê os resumos da senha e da sessão.
 create table if not exists public.motos_acessos (
@@ -71,7 +74,7 @@ begin
     raise exception 'A quilometragem não pode ser maior que a registrada depois dessa data (% km).', limite;
   end if;
   new.loja := moto.loja;
-  new.funcionario_id := coalesce(new.funcionario_id, moto.funcionario_id);
+  new.funcionario_id := case when new.freelancer is null then coalesce(new.funcionario_id, moto.funcionario_id) end;
   return new;
 end $$;
 drop trigger if exists motos_validar_leitura on public.motos_leituras;
@@ -83,12 +86,12 @@ create or replace view public.motos_situacao with (security_invoker = true) as
 select c.*, case when c.falta_km is null then 'sem_troca' when c.falta_km <= 0 then 'vencida'
   when c.falta_km <= c.avisar_km then 'proxima' else 'ok' end as situacao
 from (
-  select m.id, m.loja, m.funcionario_id, f.nome as entregador, f.ativo is not false as entregador_ativo,
+  select m.id, m.loja, m.funcionario_id, coalesce(f.nome, 'Freelancer') as entregador, f.ativo is not false as entregador_ativo,
     m.modelo, m.placa, m.intervalo_km, m.avisar_km, m.ativa,
     u.km as km_atual, u.data as data_km, t.km as km_troca, t.data as data_troca,
     t.km + m.intervalo_km as proxima_troca, t.km + m.intervalo_km - u.km as falta_km
   from public.motos m
-  join public.bh_funcionarios f on f.id = m.funcionario_id
+  left join public.bh_funcionarios f on f.id = m.funcionario_id
   left join lateral (select km, data from public.motos_leituras where moto_id = m.id
     order by data desc, km desc limit 1) u on true
   left join lateral (select km, data from public.motos_leituras where moto_id = m.id and tipo = 'troca'
@@ -166,7 +169,8 @@ language sql stable set search_path = '' as $$
   select jsonb_build_object('nome', f.nome, 'hoje', (now() at time zone 'America/Sao_Paulo')::date, 'moto', (
     select jsonb_build_object('id', s.id, 'modelo', s.modelo, 'placa', s.placa, 'km_atual', s.km_atual, 'data_km', s.data_km,
       'km_troca', s.km_troca, 'data_troca', s.data_troca, 'proxima_troca', s.proxima_troca, 'falta_km', s.falta_km,
-      'situacao', s.situacao)
+      'situacao', s.situacao, 'km_hoje', (select l.km from public.motos_leituras l where l.moto_id = s.id and l.tipo = 'km'
+        and l.origem = 'entregador' and l.data = (now() at time zone 'America/Sao_Paulo')::date))
     from public.motos_situacao s where s.funcionario_id = f.id and s.ativa))
   from public.bh_funcionarios f where f.id = public.motos_acesso_entregador(p_sessao)
 $$;
@@ -185,8 +189,8 @@ begin
   if p_tipo = 'km' then
     insert into public.motos_leituras (moto_id, funcionario_id, tipo, origem, data, km)
     values (moto, entregador, 'km', 'entregador', hoje, p_km)
-    on conflict (moto_id, data) where tipo = 'km'
-    do update set km = excluded.km, origem = excluded.origem, funcionario_id = excluded.funcionario_id;
+    on conflict (moto_id, data) where tipo = 'km' and origem = 'entregador'
+    do update set km = excluded.km, funcionario_id = excluded.funcionario_id;
   elsif p_tipo = 'troca' then
     if p_foto is null then raise exception 'Tire a foto do painel da moto.'; end if;
     insert into public.motos_leituras (moto_id, funcionario_id, tipo, origem, data, km, foto_caminho)

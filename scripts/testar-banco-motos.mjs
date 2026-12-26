@@ -88,6 +88,21 @@ await assert.rejects(registrar('falsa', 'km', 10010), /Entre de novo/);
 const depois = await registrar(s, 'troca', 10010, await dia(0), 'f.jpg');
 assert.deepEqual([depois.situacao, depois.falta_km, depois.proxima_troca], ['ok', 1000, 11010]);
 
+// Freelancer: moto sem colaborador e dia dividido com o entregador
+await papel('authenticated', 'dono');
+const livre = (await cadastrar(null, 5000, 5900, await dia(-3))).id;
+await cadastrar(null, 1, 2, await dia(-3)); // pode haver mais de uma
+assert.deepEqual(await um('select entregador, situacao from motos_situacao where id=$1', [livre]), { entregador: 'Freelancer', situacao: 'proxima' });
+const loja = (m, km, quem) => um('insert into motos_leituras (moto_id,tipo,data,km,freelancer) values ($1,$2,$3,$4,$5) returning funcionario_id', [m, 'km', hoje, km, quem]);
+const hoje = await dia(0);
+assert.equal((await loja(livre, 5950, 'ZÉ')).funcionario_id, null);
+assert.equal((await loja(moto, 10060, 'ZÉ')).funcionario_id, null);
+assert.equal((await loja(moto, 10070, null)).funcionario_id, A);
+assert.equal((await situacao()).km_atual, 10070);
+await papel('service_role');
+assert.equal((await painel(s)).moto.km_hoje, 10000);
+assert.equal((await registrar(s, 'km', 10080)).km_hoje, 10080);
+
 // Desligamento corta o acesso; link novo derruba o antigo
 await db.exec(`update bh_funcionarios set ativo=false where id='${A}'`);
 assert.equal(await painel(s), null);
