@@ -13,6 +13,7 @@ input{width:100%;min-height:52px;padding:10px 14px;border:1px solid #94a3b8;bord
 input:focus-visible,button:focus-visible,.escondido:focus-visible{outline:3px solid #60a5fa;outline-offset:2px;}
 button{width:100%;min-height:54px;margin-top:16px;border:0;border-radius:10px;background:#1d4ed8;color:#fff;font:inherit;font-size:18px;font-weight:700;cursor:pointer;}
 button.secundario{border:2px solid #1e3a66;background:#fff;color:#1e3a66;}
+button.discreto{min-height:44px;margin-top:0;background:none;color:#1e3a66;font-size:16px;text-decoration:underline;}
 button:disabled{opacity:.6;}
 .cartao{margin-top:16px;padding:18px 16px;border:1px solid #d7e1ee;border-radius:14px;background:#fff;}
 .cartao p{margin:0;color:#52647c;font-size:15px;}

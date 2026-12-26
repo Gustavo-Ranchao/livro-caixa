@@ -1513,6 +1513,8 @@
         <div><h1>🏍️ Troca de óleo das motos</h1><p>Quilometragem informada pelos entregadores e quanto falta para cada troca.</p></div>
       </div>
       <div class="formerr" id="olErroGeral" style="margin:0 0 12px;"></div>
+      <div class="empty" id="olForaDaLoja" style="display:none;">Por enquanto, este controle funciona só na Loja 01.</div>
+      <div id="olConteudo">
       <div class="bh-resumo">
         <div class="metric"><div class="lbl">Motos em uso</div><div class="val" id="olTotal">0</div></div>
         <div class="metric"><div class="lbl">Perto da troca</div><div class="val" id="olProximas" style="color:#854d0e;">0</div></div>
@@ -1533,6 +1535,7 @@
           </table>
         </div>
         <div class="empty" id="olVazio" style="display:none;">Nenhuma moto cadastrada nesta loja.</div>
+      </div>
       </div>
     </div>
 
@@ -3335,13 +3338,13 @@
   <div class="modal-box" style="max-width:520px;">
     <button class="modal-close" onclick="olFechar('olLinkModal')">✕</button>
     <h2>Link de <span id="olLinkNome"></span></h2>
-    <p class="modal-sub">Este link é pessoal e só abre a parte da moto. <span id="olLinkEstado"></span></p>
+    <p class="modal-sub" id="olLinkEstado"></p>
     <input id="olLinkEndereco" class="ol-link" readonly aria-label="Link do entregador" onclick="this.select()">
     <div class="modal-actions" style="margin-top:16px;">
       <button class="addbtn" id="olLinkCopiar" onclick="olCopiarLink()">Copiar link</button>
       <button class="cancelbtn" onclick="olEnviarWhatsapp()">Enviar pelo WhatsApp</button>
     </div>
-    <button type="button" class="importbtn" onclick="olNovoLink()">Esqueceu a senha ou perdeu o celular? Criar novo link</button>
+    <button type="button" class="importbtn" onclick="olNovoLink()">Esqueceu a senha? Criar novo link</button>
   </div>
 </div>
 

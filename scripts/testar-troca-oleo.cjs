@@ -37,6 +37,12 @@ test('Quilometragem aceita ponto de milhar e recusa o resto', () => {
   }
 });
 
+test('CPF é formatado enquanto digita', () => {
+  assert.equal(celular('formatarCpf', '11122233344'), '111.222.333-44');
+  assert.equal(celular('formatarCpf', '1112'), '111.2');
+  assert.equal(celular('formatarCpf', '111.222.333-445'), '111.222.333-44');
+});
+
 test('Valida o cadastro antes de salvar', () => {
   const d = {funcionario_id: 'a', modelo: 'CG', intervalo_km: 1000, avisar_km: 200, km_troca: 9000, data_troca: '2026-12-01', km_atual: 9500};
   assert.equal(sistema('olValidarCadastro', d, true), '');

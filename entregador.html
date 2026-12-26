@@ -29,6 +29,8 @@
     <h1 id="senhaTitulo"></h1>
     <p id="senhaTexto"></p>
     <form id="formSenha">
+      <label for="cpf">CPF</label>
+      <input id="cpf" inputmode="numeric" autocomplete="username" maxlength="14" placeholder="000.000.000-00" required>
       <label for="senha">Senha</label>
       <input id="senha" type="password" minlength="6" maxlength="60" required>
       <div id="repetirArea">
@@ -54,6 +56,7 @@
     </form>
     <button type="button" class="secundario" id="abrirTroca">Troquei o óleo</button>
     <p class="ultima" id="ultima"></p>
+    <button type="button" class="discreto" id="sair">Sair</button>
   </section>
 
   <section id="telaTroca" hidden>

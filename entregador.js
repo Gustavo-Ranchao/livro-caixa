@@ -1,6 +1,6 @@
 'use strict';
 
-/* Tela do entregador: abre pelo link pessoal e só conversa com a função "entregador-moto". */
+/* Tela do entregador: entra com CPF e senha e só conversa com a função "entregador-moto". */
 
 const SERVICO = 'https://qgpkswienjhfkbipiwio.supabase.co/functions/v1/entregador-moto';
 const SALTO_KM = 500; // acima disso, pede confirmação: costuma ser número digitado errado
@@ -26,15 +26,15 @@ function lerKm(texto) {
   return /^\d{1,6}$/.test(limpo) ? Number(limpo) : null;
 }
 
-const chaveSessao = () => 'ranchao-moto-' + token;
+const CHAVE_SESSAO = 'ranchao-moto';
 let sessaoMemoria = ''; // usada quando o navegador não deixa guardar
 function sessao() {
-  try { return localStorage.getItem(chaveSessao()) || sessaoMemoria; } catch (e) { return sessaoMemoria; }
+  try { return localStorage.getItem(CHAVE_SESSAO) || sessaoMemoria; } catch (e) { return sessaoMemoria; }
 }
 function guardarSessao(valor) {
   sessaoMemoria = valor;
   try {
-    if (valor) localStorage.setItem(chaveSessao(), valor); else localStorage.removeItem(chaveSessao());
+    if (valor) localStorage.setItem(CHAVE_SESSAO, valor); else localStorage.removeItem(CHAVE_SESSAO);
   } catch (e) { /* pede a senha a cada abertura */ }
 }
 
@@ -84,14 +84,13 @@ function mostrarPainel(dados) {
   el('ultima').textContent = moto.data_troca ? `Última troca de óleo: ${dataBr(moto.data_troca)}, com ${numero(moto.km_troca)} km.` : '';
 }
 
-async function abrirSenha() {
-  const dados = await pedir('link', {token});
-  criarSenha = !dados.tem_senha;
+function mostrarSenha(primeiroAcesso) {
+  criarSenha = primeiroAcesso;
   mostrar('telaSenha');
-  el('nome').textContent = dados.nome;
-  el('senhaTitulo').textContent = criarSenha ? 'Crie a sua senha' : 'Digite a sua senha';
-  el('senhaTexto').textContent = criarSenha ? 'Use pelo menos 6 letras ou números. Você vai usar essa senha se trocar de celular.'
-    : 'É a senha que você criou no primeiro acesso.';
+  if (!criarSenha) el('nome').textContent = '';
+  el('senhaTitulo').textContent = criarSenha ? 'Crie a sua senha' : 'Entrar';
+  el('senhaTexto').textContent = criarSenha ? 'Use pelo menos 6 letras ou números. Depois, você entra com o CPF e essa senha.'
+    : 'Use o seu CPF e a senha que você criou. Se esqueceu a senha, peça um novo link na loja.';
   el('repetirArea').hidden = !criarSenha;
   el('repetir').required = criarSenha;
   el('senha').autocomplete = criarSenha ? 'new-password' : 'current-password';
@@ -99,19 +98,30 @@ async function abrirSenha() {
   el('formSenha').reset();
 }
 
+function formatarCpf(texto) {
+  return String(texto).replace(/\D/g, '').slice(0, 11)
+    .replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3}\.\d{3})(\d)/, '$1.$2').replace(/(\.\d{3})(\d{1,2})$/, '$1-$2');
+}
+
+// O link pessoal só serve para criar a senha. Depois disso, a entrada é por CPF e senha.
 async function iniciar() {
   token = location.hash.slice(1);
-  if (!token) { mensagem('Abra pelo seu link', 'Use o link que a loja mandou para você.', false); return; }
   mostrar('telaCarregando');
+  let aviso = '';
   try {
+    if (token) {
+      try {
+        const dados = await pedir('link', {token});
+        if (!dados.tem_senha) { mostrarSenha(true); el('nome').textContent = dados.nome; return; }
+      } catch (e) { if (e.status !== 404) throw e; aviso = e.message; }
+    }
     if (sessao()) {
       try { mostrarPainel(await pedir('painel', {sessao: sessao()})); return; }
       catch (e) { if (e.status !== 401) throw e; guardarSessao(''); }
     }
-    await abrirSenha();
-  } catch (e) {
-    mensagem(e.status === 404 ? 'Link inválido' : 'Não foi possível abrir', e.message, e.status !== 404);
-  }
+    mostrarSenha(false);
+    if (aviso) avisar('erro', aviso);
+  } catch (e) { mensagem('Não foi possível abrir', e.message, true); }
 }
 
 // Trava o botão durante o envio e volta para a senha se o acesso expirou.
@@ -122,7 +132,7 @@ async function enviar(form, tarefa) {
   botao.disabled = true; botao.textContent = 'Salvando…';
   try { await tarefa(); }
   catch (e) {
-    if (e.status === 401) { guardarSessao(''); await abrirSenha().catch(() => {}); }
+    if (e.status === 401) { guardarSessao(''); mostrarSenha(false); }
     avisar('erro', e.message);
   } finally {
     botao.disabled = false;
@@ -168,7 +178,7 @@ function limparFoto() {
 
 function ligar() {
   el('tentar').addEventListener('click', iniciar);
-  window.addEventListener('hashchange', () => { sessaoMemoria = ''; iniciar(); });
+  window.addEventListener('hashchange', iniciar);
   // Reabrir a página no dia seguinte precisa mostrar a situação do dia.
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && !el('telaPainel').hidden && !el('km').value) {
@@ -180,11 +190,16 @@ function ligar() {
     enviar(ev.target, async () => {
       const senha = el('senha').value;
       if (criarSenha && senha !== el('repetir').value) throw new Error('As duas senhas estão diferentes.');
-      const r = await pedir('entrar', {token, senha});
+      const cpf = el('cpf').value;
+      const r = criarSenha ? await pedir('criar', {token, cpf, senha}) : await pedir('entrar', {cpf, senha});
       guardarSessao(r.sessao);
+      token = '';
+      history.replaceState(null, '', location.pathname); // tira o link já usado do endereço
       mostrarPainel(r.painel);
     });
   });
+  el('cpf').addEventListener('input', () => { el('cpf').value = formatarCpf(el('cpf').value); });
+  el('sair').addEventListener('click', () => { guardarSessao(''); mostrarSenha(false); });
   el('formKm').addEventListener('submit', ev => {
     ev.preventDefault();
     enviar(ev.target, async () => {

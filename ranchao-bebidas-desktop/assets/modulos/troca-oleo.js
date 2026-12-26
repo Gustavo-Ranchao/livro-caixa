@@ -12,6 +12,7 @@ let olMotoAtual = null;
 let olRegistros = [];
 let olTimerAvisos = null;
 
+const OL_LOJAS = ['loja1']; // para ligar em Inimutaba, inclua 'loja2'
 const OL_FREELANCER = 'freelancer';
 const olEl = id => document.getElementById(id);
 const olNumero = n => Number(n).toLocaleString('pt-BR');
@@ -71,9 +72,13 @@ function olMensagem(error) {
 async function olAbrir() {
   const loja = lojaAtual, seq = ++olSequencia;
   olMostrarErro('olErroGeral', '');
+  const ligada = OL_LOJAS.includes(loja);
+  olEl('olConteudo').style.display = ligada ? '' : 'none';
+  olEl('olForaDaLoja').style.display = ligada ? 'none' : 'block';
+  if (!ligada) return;
   const [m, f, a] = await Promise.all([
     sb.from('motos_situacao').select('*').eq('loja', loja).order('entregador'),
-    sb.from('bh_funcionarios').select('id,nome,cargo,ativo').eq('loja', loja).order('nome'),
+    sb.from('bh_funcionarios').select('id,nome,cargo,ativo,cpf').eq('loja', loja).order('nome'),
     sb.from('motos_acessos').select('funcionario_id,token,senha_criada_em')
   ]);
   if (seq !== olSequencia) return;
@@ -184,11 +189,17 @@ async function olAtualizar() { await olAbrir(); carregarCentralNotificacoes(); }
 
 /* ---------- Link do entregador ---------- */
 
-const olEndereco = acesso => OL_PAGINA + '#' + acesso.token;
+// Com a senha criada, o link pessoal já cumpriu o papel: vale o endereço comum.
+const olEndereco = acesso => OL_PAGINA + (acesso.senha_criada_em ? '' : '#' + acesso.token);
 
 async function olAbrirLink(id) {
   const m = olMotoAtual = olAchar(id);
   if (!m) return;
+  const pessoa = olDados.entregadores.find(f => f.id === m.funcionario_id);
+  if (!pessoa || String(pessoa.cpf || '').replace(/\D/g, '').length !== 11) {
+    alert(`O entregador entra com o CPF. Preencha o CPF de ${m.entregador} em Equipe > Colaboradores e tente de novo.`);
+    return;
+  }
   if (!olDados.acessos.has(m.funcionario_id) && !await olCriarAcesso(m)) return;
   olRenderLink();
   olEl('olLinkModal').style.display = 'flex';
@@ -208,7 +219,8 @@ function olRenderLink() {
   olEl('olLinkNome').textContent = olMotoAtual.entregador;
   olEl('olLinkEndereco').value = olEndereco(acesso);
   olEl('olLinkEstado').textContent = acesso.senha_criada_em
-    ? 'O entregador já criou a senha.' : 'No primeiro acesso, o entregador cria a própria senha.';
+    ? 'A senha já foi criada. Agora é só entrar com CPF e senha neste endereço.'
+    : 'Este link é pessoal: com ele, o entregador confirma o CPF e cria a senha. Depois, entra com CPF e senha.';
   olEl('olLinkCopiar').textContent = 'Copiar link';
 }
 
@@ -220,7 +232,9 @@ async function olCopiarLink() {
 }
 
 function olEnviarWhatsapp() {
-  const texto = `Olá! Este é o seu link para informar a quilometragem da moto e a troca de óleo: ${olEl('olLinkEndereco').value}\nNo primeiro acesso, crie a sua senha. Não repasse este link.`;
+  const criou = olDados.acessos.get(olMotoAtual.funcionario_id).senha_criada_em;
+  const texto = `Olá! Informe aqui a quilometragem da moto e a troca de óleo: ${olEl('olLinkEndereco').value}\n`
+    + (criou ? 'Entre com o seu CPF e a sua senha.' : 'No primeiro acesso, confirme o seu CPF e crie a sua senha. Não repasse este link.');
   window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
 }
 

@@ -125,36 +125,62 @@ language sql stable set search_path = '' as $$
   where a.token = p_token and f.ativo is not false
 $$;
 
-create or replace function public.motos_acesso_entrar(p_token uuid, p_senha text) returns jsonb
+-- Abre uma sessão nova, que encerra a anterior.
+create or replace function public.motos_acesso_abrir(p_funcionario uuid) returns jsonb
+language plpgsql set search_path = '' as $$
+declare sessao text := encode(extensions.gen_random_bytes(32), 'hex');
+begin
+  update public.motos_acessos set tentativas = 0, bloqueado_ate = null, sessao_expira = now() + interval '180 days',
+    sessao_hash = encode(extensions.digest(sessao, 'sha256'), 'hex')
+  where funcionario_id = p_funcionario;
+  return jsonb_build_object('sessao', sessao);
+end $$;
+
+-- Primeiro acesso: só quem recebeu o link cria a senha, porque o CPF sozinho não é segredo.
+create or replace function public.motos_acesso_criar(p_token uuid, p_cpf text, p_senha text) returns jsonb
+language plpgsql set search_path = '' as $$
+declare acesso record;
+begin
+  select a.funcionario_id, a.senha_hash, regexp_replace(f.cpf, '\D', '', 'g') as cpf into acesso
+  from public.motos_acessos a join public.bh_funcionarios f on f.id = a.funcionario_id
+  where a.token = p_token and f.ativo is not false for update of a;
+  if not found then return jsonb_build_object('erro', 'Este link não vale mais. Peça um novo na loja.'); end if;
+  if acesso.senha_hash is not null then
+    return jsonb_build_object('erro', 'Este link já foi usado. Entre com o seu CPF e a sua senha.');
+  end if;
+  if acesso.cpf is distinct from p_cpf then
+    return jsonb_build_object('erro', 'O CPF não é o mesmo do cadastro da loja. Confira ou fale com a loja.');
+  end if;
+  if length(coalesce(p_senha, '')) < 6 or octet_length(p_senha) > 72 then
+    return jsonb_build_object('erro', 'A senha precisa ter pelo menos 6 letras ou números.');
+  end if;
+  update public.motos_acessos set senha_hash = extensions.crypt(p_senha, extensions.gen_salt('bf', 10)),
+    senha_criada_em = now() where funcionario_id = acesso.funcionario_id;
+  return public.motos_acesso_abrir(acesso.funcionario_id);
+end $$;
+
+-- A resposta de erro é sempre igual, para não revelar quais CPFs têm acesso.
+create or replace function public.motos_acesso_entrar(p_cpf text, p_senha text) returns jsonb
 language plpgsql set search_path = '' as $$
 declare
   acesso public.motos_acessos%rowtype;
-  sessao text;
+  confere boolean;
 begin
   select a.* into acesso from public.motos_acessos a join public.bh_funcionarios f on f.id = a.funcionario_id
-  where a.token = p_token and f.ativo is not false for update of a;
-  if not found then return jsonb_build_object('erro', 'Este link não vale mais. Peça um novo na loja.'); end if;
-  if acesso.bloqueado_ate > now() then
-    return jsonb_build_object('erro', 'Muitas tentativas erradas. Espere 15 minutos e tente de novo.');
+  where regexp_replace(f.cpf, '\D', '', 'g') = p_cpf and f.ativo is not false and a.senha_hash is not null
+  order by a.criado_em desc limit 1 for update of a;
+  -- Sem cadastro, faz a mesma conta para a resposta levar o mesmo tempo.
+  confere := extensions.crypt(coalesce(p_senha, ''), coalesce(acesso.senha_hash, extensions.gen_salt('bf', 10))) = acesso.senha_hash;
+  if confere and coalesce(acesso.bloqueado_ate, '-infinity') <= now() then
+    return public.motos_acesso_abrir(acesso.funcionario_id);
   end if;
-  if acesso.senha_hash is null then
-    if length(coalesce(p_senha, '')) < 6 or octet_length(p_senha) > 72 then
-      return jsonb_build_object('erro', 'A senha precisa ter pelo menos 6 letras ou números.');
-    end if;
-    update public.motos_acessos set senha_hash = extensions.crypt(p_senha, extensions.gen_salt('bf', 10)),
-      senha_criada_em = now() where funcionario_id = acesso.funcionario_id;
-  elsif extensions.crypt(coalesce(p_senha, ''), acesso.senha_hash) <> acesso.senha_hash then
+  if not confere and coalesce(acesso.bloqueado_ate, '-infinity') <= now() then
     update public.motos_acessos set
       tentativas = case when tentativas >= 4 then 0 else tentativas + 1 end,
       bloqueado_ate = case when tentativas >= 4 then now() + interval '15 minutes' end
     where funcionario_id = acesso.funcionario_id;
-    return jsonb_build_object('erro', 'Senha incorreta. Se esqueceu, peça um novo link na loja.');
   end if;
-  sessao := encode(extensions.gen_random_bytes(32), 'hex');
-  update public.motos_acessos set tentativas = 0, bloqueado_ate = null, sessao_expira = now() + interval '180 days',
-    sessao_hash = encode(extensions.digest(sessao, 'sha256'), 'hex')
-  where funcionario_id = acesso.funcionario_id;
-  return jsonb_build_object('sessao', sessao);
+  return jsonb_build_object('erro', 'CPF ou senha incorretos. Depois de 5 erros, é preciso esperar 15 minutos.');
 end $$;
 
 create or replace function public.motos_acesso_entregador(p_sessao text) returns uuid
@@ -183,7 +209,7 @@ declare
   moto uuid;
   hoje date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
-  if entregador is null then raise exception 'Entre de novo com a sua senha.'; end if;
+  if entregador is null then raise exception 'Entre de novo com o seu CPF e a sua senha.'; end if;
   select id into moto from public.motos where funcionario_id = entregador and ativa;
   if not found then raise exception 'Nenhuma moto está cadastrada para você. Fale com a loja.'; end if;
   if p_tipo = 'km' then
@@ -240,7 +266,8 @@ begin
   revoke all on public.motos_situacao from public, anon, authenticated;
   grant select on public.motos_situacao to authenticated, service_role;
 
-  foreach funcao in array array['motos_acesso_link(uuid)','motos_acesso_entrar(uuid,text)','motos_acesso_entregador(text)',
+  foreach funcao in array array['motos_acesso_link(uuid)','motos_acesso_abrir(uuid)','motos_acesso_criar(uuid,text,text)',
+    'motos_acesso_entrar(text,text)','motos_acesso_entregador(text)',
     'motos_acesso_painel(text)','motos_acesso_registrar(text,text,integer,date,text)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', funcao);
     execute format('grant execute on function public.%s to service_role', funcao);

@@ -12,10 +12,13 @@ Manutenção > Troca de Óleo das Motos (tela nova):
   - Quanto falta para a próxima troca, histórico e foto do painel.
   - Freelancer: a moto pode ficar sem colaborador e a loja lança o km e a
     troca. Em "Registrar", dá para dizer que um freelancer rodou em qualquer moto.
-  - Link pessoal do entregador. "Criar novo link" cancela o link e a senha.
+  - Link pessoal do entregador, usado só para criar a senha. "Criar novo link"
+    cancela a senha atual.
+  - Só na Loja 01 por enquanto (OL_LOJAS em assets/modulos/troca-oleo.js).
 
 entregador.html (página nova, só no site):
-  - O entregador abre o link, cria a senha e vê apenas a própria moto.
+  - No primeiro acesso, o entregador abre o link, confirma o CPF e cria a senha.
+    Depois, entra com CPF e senha. Ele vê apenas a própria moto.
   - Informa o km do dia. Informar de novo no mesmo dia corrige o anterior.
   - Registra a troca com data, km e foto do painel obrigatória.
   - Ele não é usuário do sistema e não tem acesso direto ao banco.

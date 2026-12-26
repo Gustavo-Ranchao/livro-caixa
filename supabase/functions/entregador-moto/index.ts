@@ -45,7 +45,7 @@ function arquivo(metodo: string, caminho: string, corpo?: Uint8Array) {
 
 async function painelDaSessao(sessao: string) {
   const painel = sessao ? await banco('motos_acesso_painel', { p_sessao: sessao }) : null;
-  if (!painel) throw new Aviso('Entre de novo com a sua senha.', 401);
+  if (!painel) throw new Aviso('Entre de novo com o seu CPF e a sua senha.', 401);
   return painel;
 }
 
@@ -53,18 +53,23 @@ async function atender(form: FormData) {
   const texto = (campo: string) => String(form.get(campo) ?? '').trim();
   const acao = texto('acao'), sessao = texto('sessao');
 
-  if (acao === 'link' || acao === 'entrar') {
+  if (acao === 'entrar' || acao === 'criar') {
+    const cpf = texto('cpf').replace(/\D/g, ''), senha = String(form.get('senha') ?? '');
+    if (cpf.length !== 11) throw new Aviso('Informe os 11 números do CPF.');
+    if (acao === 'criar' && !UUID.test(texto('token'))) throw new Aviso('Este link não vale mais. Peça um novo na loja.');
+    const r = acao === 'criar'
+      ? await banco('motos_acesso_criar', { p_token: texto('token'), p_cpf: cpf, p_senha: senha })
+      : await banco('motos_acesso_entrar', { p_cpf: cpf, p_senha: senha });
+    if (r.erro) throw new Aviso(r.erro);
+    return { sessao: r.sessao, painel: await painelDaSessao(r.sessao) };
+  }
+  if (acao === 'link') {
     const token = texto('token');
     const invalido = new Aviso('Este link não vale mais. Peça um novo na loja.', 404);
     if (!UUID.test(token)) throw invalido;
-    if (acao === 'link') {
-      const dados = await banco('motos_acesso_link', { p_token: token });
-      if (!dados) throw invalido;
-      return dados;
-    }
-    const r = await banco('motos_acesso_entrar', { p_token: token, p_senha: String(form.get('senha') ?? '') });
-    if (r.erro) throw new Aviso(r.erro);
-    return { sessao: r.sessao, painel: await painelDaSessao(r.sessao) };
+    const dados = await banco('motos_acesso_link', { p_token: token });
+    if (!dados) throw invalido;
+    return dados;
   }
 
   const painel = await painelDaSessao(sessao);

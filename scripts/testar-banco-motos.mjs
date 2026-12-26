@@ -22,8 +22,8 @@ await db.exec(`
   create function auth.jwt() returns jsonb language sql stable as
     $$select jsonb_build_object('email', current_setting('app.email', true))$$;
   grant usage on schema auth to authenticated;
-  create table bh_funcionarios (id uuid primary key, loja text, nome text, ativo boolean default true);
-  insert into bh_funcionarios values ('${A}', 'loja1', 'ANA'), ('${B}', 'loja1', 'BIA');
+  create table bh_funcionarios (id uuid primary key, loja text, nome text, cpf text, ativo boolean default true);
+  insert into bh_funcionarios values ('${A}', 'loja1', 'ANA', '111.222.333-44'), ('${B}', 'loja1', 'BIA', null);
   grant select, update, delete on bh_funcionarios to authenticated, service_role;
   create table historico (tabela text, acao text);
   create function registrar_historico_alteracao() returns trigger language plpgsql security definer as
@@ -55,25 +55,32 @@ await db.query('insert into motos_acessos (funcionario_id) values ($1)', [A]);
 const token = (await um('select token from motos_acessos')).token;
 await assert.rejects(db.query('select senha_hash from motos_acessos'), /permission denied/);
 await assert.rejects(db.query("update motos_acessos set senha_hash='x'"), /permission denied/);
-await assert.rejects(um('select motos_acesso_entrar($1,$2)', [token, 'segredo1']), /permission denied/);
+await assert.rejects(um('select motos_acesso_entrar($1,$2)', ['1', 'segredo1']), /permission denied/);
 
-// Primeiro acesso, senha e bloqueio
+// Primeiro acesso pelo link; depois, CPF e senha
 await papel('service_role');
-const entrar = async (senha, t = token) => (await um('select motos_acesso_entrar($1,$2) r', [t, senha])).r;
+const CPF = '11122233344';
+const criar = async (senha, cpf = CPF, t = token) => (await um('select motos_acesso_criar($1,$2,$3) r', [t, cpf, senha])).r;
+const entrar = async (senha, cpf = CPF) => (await um('select motos_acesso_entrar($1,$2) r', [cpf, senha])).r;
+const recusado = /CPF ou senha incorretos/;
 assert.deepEqual((await um('select motos_acesso_link($1) r', [token])).r, { nome: 'ANA', tem_senha: false });
-assert.match((await entrar('123')).erro, /pelo menos 6/);
-assert.match((await entrar('segredo1', B)).erro, /não vale mais/);
-const antiga = (await entrar('segredo1')).sessao;
+assert.match((await entrar('segredo1')).erro, recusado); // sem senha criada, o CPF não abre nada
+assert.match((await criar('123')).erro, /pelo menos 6/);
+assert.match((await criar('segredo1', '99999999999')).erro, /não é o mesmo/);
+assert.match((await criar('segredo1', CPF, B)).erro, /não vale mais/);
+const antiga = (await criar('segredo1')).sessao;
 assert.match(antiga, /^[0-9a-f]{64}$/);
+assert.match((await criar('invasor1')).erro, /já foi usado/);
 const sessao = (await entrar('segredo1')).sessao;
 const painel = async s => (await um('select motos_acesso_painel($1) r', [s])).r ?? null;
 assert.equal(await painel(antiga), null);
 assert.equal((await painel(sessao)).moto.falta_km, 300);
-for (let i = 0; i < 5; i++) assert.match((await entrar('errada')).erro, /incorreta/);
-assert.match((await entrar('segredo1')).erro, /15 minutos/);
+assert.match((await entrar('segredo1', '99999999999')).erro, recusado);
+for (let i = 0; i < 5; i++) assert.match((await entrar('errada')).erro, recusado);
+assert.match((await entrar('segredo1')).erro, recusado); // bloqueado por 15 minutos
 await db.exec("update motos_acessos set bloqueado_ate = now() - interval '1 second'");
-assert.ok((await entrar('segredo1')).sessao);
 const s = (await entrar('segredo1')).sessao;
+assert.ok(s);
 
 // Quilometragem e troca
 const registrar = async (...p) => (await um('select motos_acesso_registrar($1,$2,$3,$4,$5) r', [...p, null, null, null].slice(0, 5))).r.moto;
@@ -106,14 +113,14 @@ assert.equal((await registrar(s, 'km', 10080)).km_hoje, 10080);
 // Desligamento corta o acesso; link novo derruba o antigo
 await db.exec(`update bh_funcionarios set ativo=false where id='${A}'`);
 assert.equal(await painel(s), null);
-assert.match((await entrar('segredo1')).erro, /não vale mais/);
+assert.match((await entrar('segredo1')).erro, recusado);
 await db.exec(`update bh_funcionarios set ativo=true where id='${A}'`);
 await papel('authenticated', 'dono');
 await db.exec(`delete from motos_acessos; insert into motos_acessos (funcionario_id) values ('${A}')`);
 await assert.rejects(db.exec(`delete from bh_funcionarios where id='${A}'`), /foreign key/);
 await papel('service_role');
 assert.equal(await painel(s), null);
-assert.match((await entrar('segredo1')).erro, /não vale mais/);
+assert.match((await entrar('segredo1')).erro, recusado);
 
 // Outros usuários e anônimos ficam de fora
 await papel('authenticated', 'intruso');
