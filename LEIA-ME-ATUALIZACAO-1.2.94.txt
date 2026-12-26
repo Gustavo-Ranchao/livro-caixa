@@ -1,0 +1,28 @@
+RANCHÃO BEBIDAS 1.2.94 - TROCA DE ÓLEO DAS MOTOS
+
+Antes de publicar:
+  1. Aplicar supabase/migrations/20261226200000_motos_oleo.sql. Só cria itens
+     novos; os registros existentes não mudam.
+  2. Publicar a função supabase/functions/entregador-moto com verify_jwt
+     desligado. Ela confere o link e a sessão do entregador por conta própria.
+
+Manutenção > Troca de Óleo das Motos (tela nova):
+  - Cadastro da moto de cada entregador, com a última troca e o km atual.
+  - Intervalo da troca (1.000 km) e aviso (200 km antes), editáveis por moto.
+  - Quanto falta para a próxima troca, histórico e foto do painel.
+  - Link pessoal do entregador. "Criar novo link" cancela o link e a senha.
+
+entregador.html (página nova, só no site):
+  - O entregador abre o link, cria a senha e vê apenas a própria moto.
+  - Informa o km do dia. Informar de novo no mesmo dia corrige o anterior.
+  - Registra a troca com data, km e foto do painel obrigatória.
+  - Ele não é usuário do sistema e não tem acesso direto ao banco.
+  - Colaborador inativado perde o acesso na hora.
+
+Sininho: avisa troca próxima e óleo vencido das duas lojas. O número é
+atualizado a cada 10 minutos com o sistema aberto.
+
+O backup inclui motos, registros e fotos, mas não os links e senhas.
+
+Testes: npm run check:modules, node --test scripts/testar-troca-oleo.cjs,
+        node scripts/testar-banco-motos.mjs (com @electric-sql/pglite@0.6.3).

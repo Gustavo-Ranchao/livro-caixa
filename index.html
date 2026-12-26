@@ -746,6 +746,7 @@
 <link rel="stylesheet" href="assets/modulos/venda-editor.css">
 <link rel="stylesheet" href="assets/modulos/gerenciar-vendas.css">
 <link rel="stylesheet" href="assets/modulos/uniformes.css">
+<link rel="stylesheet" href="assets/modulos/troca-oleo.css">
 </head>
 <body>
 
@@ -894,6 +895,7 @@
       <button class="top-module-btn" data-category="manutencao" data-view="manutencao" data-manutencao-tipo="computador" onclick="abrirModuloManutencao('computador')"><span class="top-module-icon">🖥️</span>Manutenção Computador</button>
       <button class="top-module-btn" data-category="manutencao" data-view="manutencao" data-manutencao-tipo="loja" onclick="abrirModuloManutencao('loja')"><span class="top-module-icon">🏪</span>Manutenção Loja</button>
       <button class="top-module-btn" data-category="manutencao" data-view="manutencao" data-manutencao-tipo="veiculo" onclick="abrirModuloManutencao('veiculo')"><span class="top-module-icon">🚗</span>Manutenção Veículos</button>
+      <button class="top-module-btn" data-category="manutencao" data-view="trocaOleo" onclick="mudarViewPrincipal('trocaOleo')"><span class="top-module-icon">🏍️</span>Troca de Óleo das Motos</button>
       <button class="top-module-btn" data-category="agenda" data-view="agenda" onclick="mudarViewPrincipal('agenda')"><span class="top-module-icon">🗓️</span>Agenda e Lembretes</button>
     </nav>
   </header>
@@ -1503,6 +1505,34 @@
           </div>
           <div class="un-previa" id="unPrevia"></div>
         </div>
+      </div>
+    </div>
+
+    <div id="viewTrocaOleo" style="display:none;">
+      <div class="bh-module-head">
+        <div><h1>🏍️ Troca de óleo das motos</h1><p>Quilometragem informada pelos entregadores e quanto falta para cada troca.</p></div>
+      </div>
+      <div class="formerr" id="olErroGeral" style="margin:0 0 12px;"></div>
+      <div class="bh-resumo">
+        <div class="metric"><div class="lbl">Motos em uso</div><div class="val" id="olTotal">0</div></div>
+        <div class="metric"><div class="lbl">Perto da troca</div><div class="val" id="olProximas" style="color:#854d0e;">0</div></div>
+        <div class="metric"><div class="lbl">Óleo vencido</div><div class="val" id="olVencidas" style="color:var(--rust);">0</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head" style="flex-wrap:wrap;">
+          <h2>Motos</h2>
+          <div class="bh-filtro-data">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input id="olMostrarParadas" type="checkbox" onchange="olRender()"> Mostrar fora de uso</label>
+            <button type="button" class="addbtn" style="width:auto;margin:0;" onclick="olAbrirCadastro()">+ Cadastrar moto</button>
+          </div>
+        </div>
+        <div class="tablewrap">
+          <table class="ledger">
+            <thead><tr><th>Entregador(a)</th><th>Moto</th><th>Km atual</th><th>Última troca</th><th>Próxima troca</th><th>Situação</th><th></th></tr></thead>
+            <tbody id="olBody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="olVazio" style="display:none;">Nenhuma moto cadastrada nesta loja.</div>
       </div>
     </div>
 
@@ -3272,6 +3302,75 @@
   </div>
 </div>
 
+<div id="olCadModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:520px;">
+    <button class="modal-close" onclick="olFechar('olCadModal')">✕</button>
+    <h2 id="olCadTitulo">Cadastrar moto</h2>
+    <div class="fld" style="margin-top:14px;"><label>Entregador(a)</label><select id="olCadEntregador"></select></div>
+    <div class="fld-row">
+      <div class="fld"><label>Modelo da moto</label><input id="olCadModelo" placeholder="Ex: Honda CG 160"></div>
+      <div class="fld"><label>Placa (opcional)</label><input id="olCadPlaca" maxlength="8"></div>
+    </div>
+    <div class="fld-row">
+      <div class="fld"><label>Trocar o óleo a cada (km)</label><input id="olCadIntervalo" inputmode="numeric"></div>
+      <div class="fld"><label>Avisar quando faltar (km)</label><input id="olCadAvisar" inputmode="numeric"></div>
+    </div>
+    <div id="olCadInicio">
+      <div class="fld-row">
+        <div class="fld"><label>Km da última troca</label><input id="olCadKmTroca" inputmode="numeric"></div>
+        <div class="fld"><label>Data da última troca</label><input id="olCadDataTroca" type="date"></div>
+      </div>
+      <div class="fld"><label>Km atual da moto</label><input id="olCadKmAtual" inputmode="numeric"></div>
+    </div>
+    <label id="olCadAtivaLinha" style="display:none;align-items:center;gap:8px;font-size:13px;cursor:pointer;"><input id="olCadAtiva" type="checkbox"> Moto em uso</label>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="addbtn" id="olCadSalvar" onclick="olSalvarCadastro()">Salvar</button>
+      <button class="cancelbtn" onclick="olFechar('olCadModal')">Cancelar</button>
+    </div>
+    <div class="formerr" id="olCadErro"></div>
+  </div>
+</div>
+
+<div id="olLinkModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:520px;">
+    <button class="modal-close" onclick="olFechar('olLinkModal')">✕</button>
+    <h2>Link de <span id="olLinkNome"></span></h2>
+    <p class="modal-sub">Este link é pessoal e só abre a parte da moto. <span id="olLinkEstado"></span></p>
+    <input id="olLinkEndereco" class="ol-link" readonly aria-label="Link do entregador" onclick="this.select()">
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="addbtn" id="olLinkCopiar" onclick="olCopiarLink()">Copiar link</button>
+      <button class="cancelbtn" onclick="olEnviarWhatsapp()">Enviar pelo WhatsApp</button>
+    </div>
+    <button type="button" class="importbtn" onclick="olNovoLink()">Esqueceu a senha ou perdeu o celular? Criar novo link</button>
+  </div>
+</div>
+
+<div id="olRegModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:430px;">
+    <button class="modal-close" onclick="olFechar('olRegModal')">✕</button>
+    <h2>Registrar pela loja</h2>
+    <p class="modal-sub" id="olRegNome"></p>
+    <div class="fld"><label>O que registrar</label><select id="olRegTipo"><option value="km">Quilometragem</option><option value="troca">Troca de óleo</option></select></div>
+    <div class="fld-row">
+      <div class="fld"><label>Data</label><input id="olRegData" type="date"></div>
+      <div class="fld"><label>Quilometragem</label><input id="olRegKm" inputmode="numeric"></div>
+    </div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="addbtn" id="olRegSalvar" onclick="olSalvarRegistro()">Salvar</button>
+      <button class="cancelbtn" onclick="olFechar('olRegModal')">Cancelar</button>
+    </div>
+    <div class="formerr" id="olRegErro"></div>
+  </div>
+</div>
+
+<div id="olHistModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:560px;">
+    <button class="modal-close" onclick="olFechar('olHistModal')">✕</button>
+    <h2>Histórico: <span id="olHistNome"></span></h2>
+    <div id="olHistLista" style="margin-top:14px;max-height:60vh;overflow:auto;"></div>
+  </div>
+</div>
+
 <div id="unHistoricoModal" class="modal-overlay">
   <div class="modal-box" style="max-width:620px;">
     <button class="modal-close" onclick="unFecharHistorico()">✕</button>
@@ -4079,6 +4178,7 @@
 <script src="assets/modulos/mapa-delivery.js"></script>
 <script src="assets/modulos/areas-bairros-mapa.js"></script>
 <script src="assets/modulos/uniformes.js"></script>
+<script src="assets/modulos/troca-oleo.js"></script>
 <script src="renderer.js"></script>
 <script src="assets/modulos/integracao-comercial.js"></script>
 </body>

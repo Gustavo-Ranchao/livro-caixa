@@ -70,6 +70,7 @@ function trocarLoja(l){
   document.getElementById('bhConteudo').style.display = 'none';
   if(viewAtual === 'folha') fpCarregar();
   if(viewAtual === 'uniformes') unAbrir();
+  if(viewAtual === 'trocaOleo') olAbrir();
   if(viewAtual === 'bancoHoras'){
     carregarFuncionarios();
   }
@@ -470,7 +471,7 @@ const BACKUP_TABELAS = ['folhas_gerenciais',
   'configuracoes','recibos_configuracoes','bh_funcionarios','compras_empresas','compras_marcas','fornecedores','compras_produtos',
   'pagamentos','pagamentos_caixa_tipos','despesas_fixas','despesas_fixas_puladas','lancamentos','comprovantes','fluxo_caixa_contas',
   'fluxo_caixa_saldos','fluxo_caixa_lancamentos','caixa_diferencas','checklist_itens','checklist_execucoes','bh_registros',
-  'bh_atestados','uniformes_entregas','uniformes_baixas','vendas_delivery','delivery_localizacoes','vendas_itens','metas_vendas_config','metas_vendas_dias','controle_estoque_mensal','estoque_inventarios','contagens_estoque',
+  'bh_atestados','uniformes_entregas','uniformes_baixas','motos','motos_leituras','vendas_delivery','delivery_localizacoes','vendas_itens','metas_vendas_config','metas_vendas_dias','controle_estoque_mensal','estoque_inventarios','contagens_estoque',
   'contagens_estoque_itens','comb_pag_compras','comb_pag_pagamentos','pagamentos_caixa','pagamentos_caixa_memoria',
   'recibos','contracheques','orcamentos','tabela_precos','tabela_precos_categorias','produtos_estoque','produtos_importacoes',
   'tabelas_vendas','precos_vendas','clientes_vendas','vendas_produtos','vendas_produtos_itens','pagamentos_vendas','vendas_produtos_sequencias','agenda_lembretes','duvidas','manutencoes','manutencoes_arquivos','leituras_comprovantes','ocorrencias_entregas','ocorrencias_entregas_itens','historico_alteracoes'
@@ -483,7 +484,8 @@ const BACKUP_ARQUIVOS = [
   {tabela:'manutencoes',campo:'caminho_storage',bucket:'manutencoes'},
   {tabela:'manutencoes_arquivos',campo:'caminho_storage',bucket:'manutencoes'},
   {tabela:'ocorrencias_entregas',campo:'caminho_storage',bucket:'ocorrencias-entregas'},
-  {tabela:'compras_produtos',campo:'foto_caminho',bucket:'compras-produtos'}
+  {tabela:'compras_produtos',campo:'foto_caminho',bucket:'compras-produtos'},
+  {tabela:'motos_leituras',campo:'foto_caminho',bucket:'motos-painel'}
 ];
 let backupZipSelecionado=null;
 let backupEmAndamento=false;
@@ -613,7 +615,7 @@ async function restaurarBackupSelecionado(){
 
 const HISTORICO_TABELAS_NOMES={
   tabelas_vendas:'Tabelas comerciais',precos_vendas:'Preços comerciais',pagamentos_vendas:'Recebimentos comerciais',
-  configuracoes:'Configurações',recibos_configuracoes:'Dados da empresa',bh_funcionarios:'Colaboradores',bh_registros:'Banco de horas',bh_atestados:'Atestados',uniformes_entregas:'Entrega de uniformes',uniformes_baixas:'Baixa de uniformes',
+  configuracoes:'Configurações',recibos_configuracoes:'Dados da empresa',bh_funcionarios:'Colaboradores',bh_registros:'Banco de horas',bh_atestados:'Atestados',uniformes_entregas:'Entrega de uniformes',uniformes_baixas:'Baixa de uniformes',motos:'Motos',motos_leituras:'Quilometragem e troca de óleo',
   lancamentos:'Contas a pagar e receber',comprovantes:'Comprovantes',fluxo_caixa_contas:'Contas do fluxo de caixa',fluxo_caixa_saldos:'Saldos do fluxo de caixa',fluxo_caixa_lancamentos:'Fluxo de caixa',
   caixa_diferencas:'Diferença de caixa',checklist_itens:'Itens do checklist',checklist_execucoes:'Checklist',compras_empresas:'Empresas de compras',compras_marcas:'Marcas',fornecedores:'Fornecedores',
   compras_produtos:'Produtos de compras',controle_estoque_mensal:'Controle de estoque',estoque_inventarios:'Inventário de estoque',contagens_estoque:'Contagens de estoque',contagens_estoque_itens:'Itens da contagem',
@@ -3250,7 +3252,7 @@ function exportarImagemMetaEquipe(){
   ctx.textAlign='center';ctx.fillStyle='#53647b';ctx.font='500 18px Arial';ctx.fillText('Vamos juntos alcançar nossa meta!',largura/2,1310);const link=document.createElement('a');link.href=canvas.toDataURL('image/png');link.download='meta-equipe-'+lojaAtual+'-'+mes+'.png';link.click();
 }
 
-const VIEWS = ['folha','checklist','duvidas','manutencao','agenda','contasPagar','despesasFixas','comprovantes','leituraComprovantes','diferencaCaixa','fluxoCaixa','pagamentos','pagamentoCaixa','contratos','vendasComCusto','metasVendas','vendasDelivery','orcamentos','tabelaPrecos','novaVenda','gerenciarVendas','clientesVendas','precosVendas','produtosEstoque','bancoHoras','compras','ocorrenciasEntregas','colaboradores','uniformes','aniversarios','empresa','fornecedores','contasBancarias','inventario','controleEstoque','contagensEstoque','combinacaoPagamentos'];
+const VIEWS = ['folha','checklist','duvidas','manutencao','agenda','contasPagar','despesasFixas','comprovantes','leituraComprovantes','diferencaCaixa','fluxoCaixa','pagamentos','pagamentoCaixa','contratos','vendasComCusto','metasVendas','vendasDelivery','orcamentos','tabelaPrecos','novaVenda','gerenciarVendas','clientesVendas','precosVendas','produtosEstoque','bancoHoras','compras','ocorrenciasEntregas','colaboradores','uniformes','trocaOleo','aniversarios','empresa','fornecedores','contasBancarias','inventario','controleEstoque','contagensEstoque','combinacaoPagamentos'];
 let colabCarregado = false;
 const PARAMETROS_JANELA = new URLSearchParams(location.search);
 const EH_JANELA_MODULO = PARAMETROS_JANELA.get('janelaModulo')==='1';
@@ -3264,7 +3266,7 @@ const TITULOS_JANELAS = {folha:'Folha de pagamento',
   vendasComCusto:'Vendas com Custo',metasVendas:'Metas de Vendas',vendasDelivery:'Vendas Delivery',orcamentos:'Orçamentos',tabelaPrecos:'Comparar Preços entre Lojas',novaVenda:'Cadastrar Venda',
   gerenciarVendas:'Gerenciar Vendas',clientesVendas:'Clientes',precosVendas:'Tabelas de Preços',produtosEstoque:'Produtos e Estoque',compras:'Compras',
   inventario:'Inventário',controleEstoque:'Controle de Estoque',contagensEstoque:'Contagens de Estoque',ocorrenciasEntregas:'Ocorrências de Entregas',bancoHoras:'Banco de Horas',
-  colaboradores:'Colaboradores',uniformes:'Uniformes',aniversarios:'Aniversários',empresa:'Empresa',fornecedores:'Fornecedores',contasBancarias:'Contas Bancárias'
+  colaboradores:'Colaboradores',uniformes:'Uniformes',trocaOleo:'Troca de Óleo das Motos',aniversarios:'Aniversários',empresa:'Empresa',fornecedores:'Fornecedores',contasBancarias:'Contas Bancárias'
 };
 
 async function abrirModuloEmJanela(view,tipo=''){
@@ -3301,9 +3303,9 @@ const CATEGORIA_POR_VIEW = {folha:'equipe',
   compras:'comprasEstoque', produtosEstoque:'comprasEstoque', inventario:'comprasEstoque', controleEstoque:'comprasEstoque', contagensEstoque:'comprasEstoque', ocorrenciasEntregas:'comprasEstoque',
   bancoHoras:'equipe', colaboradores:'equipe', uniformes:'equipe', aniversarios:'equipe',
   empresa:'cadastros', fornecedores:'cadastros', contasBancarias:'cadastros',
-  checklist:'checklist', duvidas:'duvidas', manutencao:'manutencao', agenda:'agenda'
+  checklist:'checklist', duvidas:'duvidas', manutencao:'manutencao', trocaOleo:'manutencao', agenda:'agenda'
 };
-const VIEW_IDS = {folha:'viewFolha', checklist:'viewChecklist', duvidas:'viewDuvidas', manutencao:'viewManutencao', agenda:'viewAgenda', contasPagar:'viewContasPagar', despesasFixas:'viewDespesasFixas', comprovantes:'viewComprovantes', leituraComprovantes:'viewLeituraComprovantes', diferencaCaixa:'viewDiferencaCaixa', fluxoCaixa:'viewFluxoCaixa', pagamentos:'viewPagamentos', pagamentoCaixa:'viewPagamentoCaixa', contratos:'viewContratos', vendasComCusto:'viewVendasComCusto', metasVendas:'viewMetasVendas', vendasDelivery:'viewVendasDelivery', orcamentos:'viewOrcamentos', tabelaPrecos:'viewTabelaPrecos', novaVenda:'viewNovaVenda', gerenciarVendas:'viewGerenciarVendas', clientesVendas:'viewClientesVendas', precosVendas:'viewPrecosVendas', produtosEstoque:'viewProdutosEstoque', bancoHoras:'viewBancoHoras', compras:'viewCompras', ocorrenciasEntregas:'viewOcorrenciasEntregas', colaboradores:'viewColaboradores', uniformes:'viewUniformes', aniversarios:'viewAniversarios', empresa:'viewEmpresa', fornecedores:'viewFornecedores', contasBancarias:'viewContasBancarias', inventario:'viewInventario', controleEstoque:'viewControleEstoque', contagensEstoque:'viewContagensEstoque', combinacaoPagamentos:'viewCombinacaoPagamentos' };
+const VIEW_IDS = {folha:'viewFolha', checklist:'viewChecklist', duvidas:'viewDuvidas', manutencao:'viewManutencao', agenda:'viewAgenda', contasPagar:'viewContasPagar', despesasFixas:'viewDespesasFixas', comprovantes:'viewComprovantes', leituraComprovantes:'viewLeituraComprovantes', diferencaCaixa:'viewDiferencaCaixa', fluxoCaixa:'viewFluxoCaixa', pagamentos:'viewPagamentos', pagamentoCaixa:'viewPagamentoCaixa', contratos:'viewContratos', vendasComCusto:'viewVendasComCusto', metasVendas:'viewMetasVendas', vendasDelivery:'viewVendasDelivery', orcamentos:'viewOrcamentos', tabelaPrecos:'viewTabelaPrecos', novaVenda:'viewNovaVenda', gerenciarVendas:'viewGerenciarVendas', clientesVendas:'viewClientesVendas', precosVendas:'viewPrecosVendas', produtosEstoque:'viewProdutosEstoque', bancoHoras:'viewBancoHoras', compras:'viewCompras', ocorrenciasEntregas:'viewOcorrenciasEntregas', colaboradores:'viewColaboradores', uniformes:'viewUniformes', trocaOleo:'viewTrocaOleo', aniversarios:'viewAniversarios', empresa:'viewEmpresa', fornecedores:'viewFornecedores', contasBancarias:'viewContasBancarias', inventario:'viewInventario', controleEstoque:'viewControleEstoque', contagensEstoque:'viewContagensEstoque', combinacaoPagamentos:'viewCombinacaoPagamentos' };
 
 let categoriaMenuAberta = null;
 
@@ -3420,6 +3422,8 @@ async function mudarViewPrincipal(view){
     await carregarColaboradores();
   }else if(view==='uniformes'){
     await unAbrir();
+  }else if(view==='trocaOleo'){
+    await olAbrir();
   }else if(view==='aniversarios'){
     await carregarColaboradores();
     renderAniversarios();
@@ -3989,19 +3993,21 @@ let timerCentralNotificacoes=null;
 let centralNotificacoesCache=[];
 function fecharCentralNotificacoes(){document.getElementById('centralNotificacoes')?.classList.remove('aberto');document.getElementById('centralNotificacoesOverlay')?.classList.remove('aberto');}
 async function abrirCentralNotificacoes(){await carregarCentralNotificacoes();document.getElementById('centralNotificacoes')?.classList.add('aberto');document.getElementById('centralNotificacoesOverlay')?.classList.add('aberto');}
-function abrirDestinoNotificacao(tipo,subtipo){fecharCentralNotificacoes();if(tipo==='agenda')mudarViewPrincipal('agenda');else if(tipo==='aniversario')mudarViewPrincipal('aniversarios');else if(tipo==='manutencao')abrirModuloManutencao(subtipo||'veiculo');}
+function abrirDestinoNotificacao(tipo,subtipo){fecharCentralNotificacoes();if(tipo==='agenda')mudarViewPrincipal('agenda');else if(tipo==='aniversario')mudarViewPrincipal('aniversarios');else if(tipo==='manutencao')abrirModuloManutencao(subtipo||'veiculo');else if(tipo==='trocaOleo')olAbrirDoAviso(subtipo);}
 async function carregarCentralNotificacoes(){
   if(!sb)return;const hoje=new Date();hoje.setHours(12,0,0,0);const limite=new Date(hoje);limite.setDate(limite.getDate()+7);const avisos=[];
-  const [rAgenda,rAniv,rMan]=await Promise.all([
+  const [rAgenda,rAniv,rMan,avisosOleo]=await Promise.all([
     sb.from('agenda_lembretes').select('*').eq('concluido',false).order('data_evento'),
     sb.from('bh_funcionarios').select('nome,cargo,loja,data_nascimento').eq('ativo',true).not('data_nascimento','is',null),
-    sb.from('manutencoes').select('id,item,tipo,loja,proxima_data,status').not('proxima_data','is',null).neq('status','cancelada').lte('proxima_data',limite.toISOString().slice(0,10)).order('proxima_data')
+    sb.from('manutencoes').select('id,item,tipo,loja,proxima_data,status').not('proxima_data','is',null).neq('status','cancelada').lte('proxima_data',limite.toISOString().slice(0,10)).order('proxima_data'),
+    olBuscarAvisos()
   ]);
   (rAgenda.data||[]).forEach(x=>{const dias=diasAteAgenda(x.data_evento);if(dias<=Number(x.antecedencia_dias||0))avisos.push({tipo:'agenda',titulo:'Agenda: '+x.titulo,detalhe:`${fmtData(x.data_evento)} • ${rotuloDiasAgenda(dias)}${x.loja?' • '+(NOMES_LOJA[x.loja]||x.loja):''}`,dias});});
   (rAniv.data||[]).map(f=>detalhesProximoAniversario(f,hoje)).filter(x=>x&&x.dias<=30).forEach(x=>avisos.push({tipo:'aniversario',titulo:'Aniversário: '+x.funcionario.nome,detalhe:`${x.proxima.toLocaleDateString('pt-BR',{day:'2-digit',month:'long'})} • ${x.dias===0?'Hoje':x.dias===1?'Amanhã':'Em '+x.dias+' dias'} • ${NOMES_LOJA[x.funcionario.loja]||x.funcionario.loja}`,dias:x.dias}));
   (rMan.data||[]).forEach(x=>{const dias=diasAteAgenda(x.proxima_data);avisos.push({tipo:'manutencao',subtipo:x.tipo,titulo:'Próxima manutenção: '+x.item,detalhe:`${fmtData(x.proxima_data)} • ${rotuloDiasAgenda(dias)} • ${NOMES_LOJA[x.loja]||x.loja}`,dias});});
+  avisos.push(...avisosOleo);
   centralNotificacoesCache=avisos.sort((a,b)=>a.dias-b.dias);const contador=document.getElementById('notificacaoContador');if(contador){contador.textContent=String(avisos.length);contador.style.display=avisos.length?'block':'none';}
-  const lista=document.getElementById('notificacaoLista');if(lista)lista.innerHTML=avisos.length?avisos.map(x=>`<button class="notificacao-item ${x.dias<0?'atrasado':''}" onclick="abrirDestinoNotificacao('${x.tipo}','${x.subtipo||''}')"><strong>${x.tipo==='agenda'?'🗓️':x.tipo==='aniversario'?'🎂':'🛠️'} ${escapeHtml(x.titulo)}</strong><span>${escapeHtml(x.detalhe)}</span></button>`).join(''):'<div class="notificacao-vazio">Você não tem avisos próximos.</div>';
+  const lista=document.getElementById('notificacaoLista');if(lista)lista.innerHTML=avisos.length?avisos.map(x=>`<button class="notificacao-item ${x.dias<0?'atrasado':''}" onclick="abrirDestinoNotificacao('${x.tipo}','${x.subtipo||''}')"><strong>${x.tipo==='agenda'?'🗓️':x.tipo==='aniversario'?'🎂':x.tipo==='trocaOleo'?'🏍️':'🛠️'} ${escapeHtml(x.titulo)}</strong><span>${escapeHtml(x.detalhe)}</span></button>`).join(''):'<div class="notificacao-vazio">Você não tem avisos próximos.</div>';
   return avisos;
 }
 function agendarCentralNotificacoes(){clearTimeout(timerCentralNotificacoes);fecharCentralNotificacoes();timerCentralNotificacoes=setTimeout(async()=>{const avisos=await carregarCentralNotificacoes();if(avisos?.length){document.getElementById('centralNotificacoes')?.classList.add('aberto');document.getElementById('centralNotificacoesOverlay')?.classList.add('aberto');}},1800);}
@@ -13999,7 +14005,7 @@ async function confirmarExclusaoFuncionario(){
 
     const { error } = await sb.from('bh_funcionarios').delete().eq('id', excluindoColabId);
     if(error){
-      err.textContent = error.code==='23503' ? 'Este colaborador tem camisetas registradas em Uniformes. Inative em vez de excluir.' : 'Erro ao excluir: ' + error.message;
+      err.textContent = error.code==='23503' ? 'Este colaborador tem camisetas ou moto registradas. Inative em vez de excluir.' : 'Erro ao excluir: ' + error.message;
       err.style.display = 'block';
       return;
     }
@@ -14044,12 +14050,13 @@ async function aplicarSessao(session, opts){
     document.getElementById('loadingScreen').style.display = 'none';
     if(!EH_JANELA_MODULO) voltarAoInicio();
     await abrirModuloInicialDaJanela();
-    if(!EH_JANELA_MODULO)agendarCentralNotificacoes();
+    if(!EH_JANELA_MODULO){agendarCentralNotificacoes();olIniciarAtualizacaoAvisos();}
   }else{
     gcLimparContexto();
     clearTimeout(timerPopupAniversario);
     clearTimeout(timerPopupAgenda);
     clearTimeout(timerCentralNotificacoes);
+    olPararAtualizacaoAvisos();
     fecharPopupAniversario();
     fecharPopupAgenda();
     fecharCentralNotificacoes();
