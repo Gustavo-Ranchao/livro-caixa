@@ -3309,7 +3309,8 @@
   <div class="modal-box" style="max-width:520px;">
     <button class="modal-close" onclick="olFechar('olCadModal')">✕</button>
     <h2 id="olCadTitulo">Cadastrar moto</h2>
-    <div class="fld" style="margin-top:14px;"><label>Entregador(a)</label><select id="olCadEntregador"></select></div>
+    <div class="fld" style="margin-top:14px;"><label>Quem roda nesta moto</label><div id="olCadEntregadores" class="ol-escolha" role="group" aria-label="Quem roda nesta moto"></div>
+      <div class="ol-ajuda">Marque todos que dividem a moto. Sem ninguém marcado, ela fica só para freelancer.</div></div>
     <div class="fld-row">
       <div class="fld"><label>Modelo da moto</label><input id="olCadModelo" placeholder="Ex: Honda CG 160"></div>
       <div class="fld"><label>Placa (opcional)</label><input id="olCadPlaca" maxlength="8"></div>

@@ -10,3 +10,10 @@
 .ol-registro{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--paper3);font-size:13px;}
 .ol-registro small{display:block;color:var(--muted);font-size:11px;}
 .ol-registro div:last-child{white-space:nowrap;}
+.ol-pessoa{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:290px;}
+.ol-pessoa + .ol-pessoa{margin-top:7px;}
+.ol-escolha{max-height:150px;overflow:auto;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;}
+.ol-escolha label{display:flex;align-items:center;gap:8px;margin:0;padding:5px 0;color:var(--ink);font-size:13px;text-transform:none;letter-spacing:0;cursor:pointer;}
+.ol-escolha input{width:auto;margin:0;}
+.ol-escolha small{color:var(--muted);}
+.ol-ajuda{margin-top:5px;color:var(--muted);font-size:11.5px;}

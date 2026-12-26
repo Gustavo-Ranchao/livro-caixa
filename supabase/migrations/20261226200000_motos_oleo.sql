@@ -1,5 +1,5 @@
 -- Ranchão Bebidas 1.2.94 | Quilometragem e troca de óleo das motos.
--- Cria três tabelas, uma visão, funções e um local privado para as fotos.
+-- Cria quatro tabelas, uma visão, funções e um local privado para as fotos.
 -- Nenhum registro existente é alterado. Reexecutável.
 begin;
 set local lock_timeout = '10s';
@@ -7,8 +7,6 @@ set local lock_timeout = '10s';
 create table if not exists public.motos (
   id uuid primary key default gen_random_uuid(),
   loja text not null check (loja in ('loja1','loja2')),
-  -- Vazio: moto de freelancer, sem link; a loja lança a quilometragem.
-  funcionario_id uuid references public.bh_funcionarios(id) on delete restrict,
   modelo text not null check (btrim(modelo) <> ''),
   placa text,
   intervalo_km integer not null default 1000 check (intervalo_km between 100 and 20000),
@@ -17,8 +15,17 @@ create table if not exists public.motos (
   criado_em timestamptz not null default now(),
   check (avisar_km < intervalo_km)
 );
--- Cada entregador tem uma moto em uso por vez.
-create unique index if not exists motos_entregador_idx on public.motos(funcionario_id) where ativa;
+
+-- Quem roda em cada moto. Dois ou mais podem dividir a mesma (escala 12x36), mas cada
+-- entregador fica em uma moto por vez. Moto sem ninguém aqui é só de freelancer.
+create table if not exists public.motos_entregadores (
+  id uuid primary key default gen_random_uuid(),
+  moto_id uuid not null references public.motos(id) on delete cascade,
+  funcionario_id uuid not null unique references public.bh_funcionarios(id) on delete restrict,
+  loja text,
+  criado_em timestamptz not null default now()
+);
+create index if not exists motos_entregadores_moto_idx on public.motos_entregadores(moto_id);
 
 create table if not exists public.motos_leituras (
   id uuid primary key default gen_random_uuid(),
@@ -33,12 +40,13 @@ create table if not exists public.motos_leituras (
   foto_caminho text,
   criado_em timestamptz not null default now(),
   -- Toda troca exige foto do painel. Só a última troca antes do cadastro fica sem.
+  constraint motos_quem_rodou check (funcionario_id is null or freelancer is null),
   constraint motos_troca_com_foto check (tipo <> 'troca' or origem = 'cadastro' or foto_caminho is not null)
 );
 create index if not exists motos_leituras_moto_idx on public.motos_leituras(moto_id, data desc, km desc);
--- Uma quilometragem do entregador por dia: informar de novo corrige a anterior.
--- A loja pode lançar outras, porque um freelancer pode rodar no mesmo dia.
-create unique index if not exists motos_leituras_dia_idx on public.motos_leituras(moto_id, data) where tipo = 'km' and origem = 'entregador';
+-- Uma quilometragem por entregador e por dia: informar de novo corrige a própria anterior,
+-- nunca a do colega que divide a moto.
+create unique index if not exists motos_leituras_dia_idx on public.motos_leituras(moto_id, data, funcionario_id) where tipo = 'km' and origem = 'entregador';
 
 -- Link e senha do entregador. Só o banco vê os resumos da senha e da sessão.
 create table if not exists public.motos_acessos (
@@ -75,7 +83,6 @@ begin
     raise exception 'A quilometragem não pode ser maior que a registrada depois dessa data (% km).', limite;
   end if;
   new.loja := moto.loja;
-  new.funcionario_id := case when new.freelancer is null then coalesce(new.funcionario_id, moto.funcionario_id) end;
   return new;
 end $$;
 drop trigger if exists motos_validar_leitura on public.motos_leituras;
@@ -87,35 +94,57 @@ create or replace view public.motos_situacao with (security_invoker = true) as
 select c.*, case when c.falta_km is null then 'sem_troca' when c.falta_km <= 0 then 'vencida'
   when c.falta_km <= c.avisar_km then 'proxima' else 'ok' end as situacao
 from (
-  select m.id, m.loja, m.funcionario_id, coalesce(f.nome, 'Freelancer') as entregador, f.ativo is not false as entregador_ativo,
+  select m.id, m.loja, coalesce(e.nomes, 'Freelancer') as entregador, coalesce(e.lista, '[]'::jsonb) as entregadores,
     m.modelo, m.placa, m.intervalo_km, m.avisar_km, m.ativa,
-    u.km as km_atual, u.data as data_km, t.km as km_troca, t.data as data_troca,
+    u.km as km_atual, u.data as data_km, u.quem as quem_km, t.km as km_troca, t.data as data_troca,
     t.km + m.intervalo_km as proxima_troca, t.km + m.intervalo_km - u.km as falta_km
   from public.motos m
-  left join public.bh_funcionarios f on f.id = m.funcionario_id
-  left join lateral (select km, data from public.motos_leituras where moto_id = m.id
-    order by data desc, km desc limit 1) u on true
+  left join lateral (select string_agg(f.nome, ', ' order by f.nome) as nomes,
+      jsonb_agg(jsonb_build_object('id', f.id, 'nome', f.nome, 'ativo', f.ativo is not false) order by f.nome) as lista
+    from public.motos_entregadores me join public.bh_funcionarios f on f.id = me.funcionario_id
+    where me.moto_id = m.id) e on true
+  left join lateral (select l.km, l.data, coalesce(l.freelancer, f.nome) as quem
+    from public.motos_leituras l left join public.bh_funcionarios f on f.id = l.funcionario_id
+    where l.moto_id = m.id order by l.data desc, l.km desc, l.criado_em desc limit 1) u on true
   left join lateral (select km, data from public.motos_leituras where moto_id = m.id and tipo = 'troca'
     order by data desc, km desc limit 1) t on true
 ) c;
 
--- Cadastro completo pelo dono: moto, última troca e quilometragem de hoje, tudo ou nada.
-create or replace function public.motos_cadastrar(
-  p_loja text, p_funcionario uuid, p_modelo text, p_placa text, p_intervalo integer, p_avisar integer,
-  p_km_troca integer, p_data_troca date, p_km_atual integer
+-- Grava a moto e quem roda nela, tudo ou nada. Na moto nova (p_id vazio), grava também a
+-- última troca e a quilometragem de hoje. Moto fora de uso libera os entregadores.
+create or replace function public.motos_salvar(
+  p_id uuid, p_loja text, p_entregadores uuid[], p_modelo text, p_placa text, p_intervalo integer, p_avisar integer,
+  p_ativa boolean default true, p_km_troca integer default null, p_data_troca date default null, p_km_atual integer default null
 ) returns uuid language plpgsql security invoker set search_path = '' as $$
-declare novo uuid;
+declare
+  moto uuid := p_id;
+  lista uuid[] := case when p_ativa then coalesce(p_entregadores, '{}') else '{}' end;
+  ocupado record;
 begin
-  if p_km_atual < p_km_troca then
-    raise exception 'A quilometragem atual não pode ser menor que a da última troca.';
+  if p_id is null then
+    if p_km_atual < p_km_troca then
+      raise exception 'A quilometragem atual não pode ser menor que a da última troca.';
+    end if;
+    insert into public.motos (loja, modelo, placa, intervalo_km, avisar_km)
+    values (p_loja, p_modelo, nullif(btrim(p_placa), ''), p_intervalo, p_avisar) returning id into moto;
+    insert into public.motos_leituras (moto_id, tipo, origem, data, km) values
+      (moto, 'troca', 'cadastro', p_data_troca, p_km_troca),
+      (moto, 'km', 'cadastro', (now() at time zone 'America/Sao_Paulo')::date, p_km_atual);
+  else
+    update public.motos set modelo = p_modelo, placa = nullif(btrim(p_placa), ''), intervalo_km = p_intervalo,
+      avisar_km = p_avisar, ativa = p_ativa where id = p_id;
+    if not found then raise exception 'Moto não encontrada.'; end if;
   end if;
-  insert into public.motos (loja, funcionario_id, modelo, placa, intervalo_km, avisar_km)
-  values (p_loja, p_funcionario, p_modelo, nullif(btrim(p_placa), ''), p_intervalo, p_avisar) returning id into novo;
-  insert into public.motos_leituras (moto_id, tipo, origem, data, km)
-  values (novo, 'troca', 'cadastro', p_data_troca, p_km_troca);
-  insert into public.motos_leituras (moto_id, tipo, data, km)
-  values (novo, 'km', (now() at time zone 'America/Sao_Paulo')::date, p_km_atual);
-  return novo;
+  select f.nome, m.modelo into ocupado from public.motos_entregadores me
+    join public.motos m on m.id = me.moto_id join public.bh_funcionarios f on f.id = me.funcionario_id
+  where me.funcionario_id = any(lista) and me.moto_id <> moto limit 1;
+  if found then
+    raise exception '% já está na moto %. Tire dessa moto antes de colocar em outra.', ocupado.nome, ocupado.modelo;
+  end if;
+  delete from public.motos_entregadores where moto_id = moto and funcionario_id <> all(lista);
+  insert into public.motos_entregadores (moto_id, funcionario_id, loja)
+  select moto, x, p_loja from unnest(lista) x on conflict (funcionario_id) do nothing;
+  return moto;
 end $$;
 
 /* ---------- Acesso do entregador: só a função "entregador-moto" chama o que segue ---------- */
@@ -195,11 +224,12 @@ $$;
 create or replace function public.motos_acesso_painel(p_sessao text) returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object('nome', f.nome, 'hoje', (now() at time zone 'America/Sao_Paulo')::date, 'moto', (
-    select jsonb_build_object('id', s.id, 'modelo', s.modelo, 'placa', s.placa, 'km_atual', s.km_atual, 'data_km', s.data_km,
+    select jsonb_build_object('id', s.id, 'modelo', s.modelo, 'placa', s.placa, 'km_atual', s.km_atual, 'data_km', s.data_km, 'quem_km', s.quem_km,
       'km_troca', s.km_troca, 'data_troca', s.data_troca, 'proxima_troca', s.proxima_troca, 'falta_km', s.falta_km,
       'situacao', s.situacao, 'km_hoje', (select l.km from public.motos_leituras l where l.moto_id = s.id and l.tipo = 'km'
-        and l.origem = 'entregador' and l.data = (now() at time zone 'America/Sao_Paulo')::date))
-    from public.motos_situacao s where s.funcionario_id = f.id and s.ativa))
+        and l.origem = 'entregador' and l.funcionario_id = f.id and l.data = (now() at time zone 'America/Sao_Paulo')::date))
+    from public.motos_situacao s join public.motos_entregadores me on me.moto_id = s.id
+    where me.funcionario_id = f.id and s.ativa))
   from public.bh_funcionarios f where f.id = public.motos_acesso_entregador(p_sessao)
 $$;
 
@@ -212,13 +242,14 @@ declare
   hoje date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
   if entregador is null then raise exception 'Entre de novo com o seu CPF e a sua senha.'; end if;
-  select id into moto from public.motos where funcionario_id = entregador and ativa;
+  select m.id into moto from public.motos m join public.motos_entregadores me on me.moto_id = m.id
+  where me.funcionario_id = entregador and m.ativa;
   if not found then raise exception 'Nenhuma moto está cadastrada para você. Fale com a loja.'; end if;
   if p_tipo = 'km' then
     insert into public.motos_leituras (moto_id, funcionario_id, tipo, origem, data, km)
     values (moto, entregador, 'km', 'entregador', hoje, p_km)
-    on conflict (moto_id, data) where tipo = 'km' and origem = 'entregador'
-    do update set km = excluded.km, funcionario_id = excluded.funcionario_id;
+    on conflict (moto_id, data, funcionario_id) where tipo = 'km' and origem = 'entregador'
+    do update set km = excluded.km, criado_em = now();
   elsif p_tipo = 'troca' then
     if p_foto is null then raise exception 'Tire a foto do painel da moto.'; end if;
     insert into public.motos_leituras (moto_id, funcionario_id, tipo, origem, data, km, foto_caminho)
@@ -248,7 +279,7 @@ begin
      or regra.qual not like '%auth.%' or regra.with_check not like '%auth.%' then
     raise exception 'A política erp_owner_only de bh_funcionarios não corresponde ao ERP. Revise a segurança antes de migrar.';
   end if;
-  foreach tabela in array array['motos','motos_leituras','motos_acessos'] loop
+  foreach tabela in array array['motos','motos_entregadores','motos_leituras','motos_acessos'] loop
     execute format('alter table public.%I enable row level security', tabela);
     execute format('revoke all on public.%I from public, anon, authenticated', tabela);
     execute format('grant select,insert,update,delete on public.%I to service_role', tabela);
@@ -256,7 +287,7 @@ begin
     execute format('create policy erp_owner_only on public.%I for all to authenticated using (%s) with check (%s)',
                    tabela, regra.qual, regra.with_check);
   end loop;
-  foreach tabela in array array['motos','motos_leituras'] loop
+  foreach tabela in array array['motos','motos_entregadores','motos_leituras'] loop
     execute format('grant select,insert,update,delete on public.%I to authenticated', tabela);
     execute format('drop trigger if exists trg_historico_alteracoes on public.%I', tabela);
     execute format('create trigger trg_historico_alteracoes after insert or delete or update on public.%I
@@ -274,8 +305,8 @@ begin
     execute format('revoke all on function public.%s from public, anon, authenticated', funcao);
     execute format('grant execute on function public.%s to service_role', funcao);
   end loop;
-  revoke all on function public.motos_cadastrar(text,uuid,text,text,integer,integer,integer,date,integer) from public, anon;
-  grant execute on function public.motos_cadastrar(text,uuid,text,text,integer,integer,integer,date,integer) to authenticated;
+  revoke all on function public.motos_salvar(uuid,text,uuid[],text,text,integer,integer,boolean,integer,date,integer) from public, anon;
+  grant execute on function public.motos_salvar(uuid,text,uuid[],text,text,integer,integer,boolean,integer,date,integer) to authenticated;
 end $$;
 
 commit;

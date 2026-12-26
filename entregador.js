@@ -79,7 +79,7 @@ function mostrarPainel(dados) {
   el('situacaoDetalhe').textContent = t.detalhe;
   el('kmInformada').textContent = !moto.data_km ? '' : moto.km_hoje !== null
     ? `Hoje você já informou ${numero(moto.km_hoje)} km. Se errou, digite de novo.`
-    : `A última foi ${numero(moto.km_atual)} km, em ${dataBr(moto.data_km)}.`;
+    : `A última foi ${numero(moto.km_atual)} km, em ${dataBr(moto.data_km)}${moto.quem_km ? ', por ' + moto.quem_km : ''}.`;
   el('km').value = '';
   el('ultima').textContent = moto.data_troca ? `Última troca de óleo: ${dataBr(moto.data_troca)}, com ${numero(moto.km_troca)} km.` : '';
 }

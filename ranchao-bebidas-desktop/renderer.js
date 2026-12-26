@@ -471,7 +471,7 @@ const BACKUP_TABELAS = ['folhas_gerenciais',
   'configuracoes','recibos_configuracoes','bh_funcionarios','compras_empresas','compras_marcas','fornecedores','compras_produtos',
   'pagamentos','pagamentos_caixa_tipos','despesas_fixas','despesas_fixas_puladas','lancamentos','comprovantes','fluxo_caixa_contas',
   'fluxo_caixa_saldos','fluxo_caixa_lancamentos','caixa_diferencas','checklist_itens','checklist_execucoes','bh_registros',
-  'bh_atestados','uniformes_entregas','uniformes_baixas','motos','motos_leituras','vendas_delivery','delivery_localizacoes','vendas_itens','metas_vendas_config','metas_vendas_dias','controle_estoque_mensal','estoque_inventarios','contagens_estoque',
+  'bh_atestados','uniformes_entregas','uniformes_baixas','motos','motos_entregadores','motos_leituras','vendas_delivery','delivery_localizacoes','vendas_itens','metas_vendas_config','metas_vendas_dias','controle_estoque_mensal','estoque_inventarios','contagens_estoque',
   'contagens_estoque_itens','comb_pag_compras','comb_pag_pagamentos','pagamentos_caixa','pagamentos_caixa_memoria',
   'recibos','contracheques','orcamentos','tabela_precos','tabela_precos_categorias','produtos_estoque','produtos_importacoes',
   'tabelas_vendas','precos_vendas','clientes_vendas','vendas_produtos','vendas_produtos_itens','pagamentos_vendas','vendas_produtos_sequencias','agenda_lembretes','duvidas','manutencoes','manutencoes_arquivos','leituras_comprovantes','ocorrencias_entregas','ocorrencias_entregas_itens','historico_alteracoes'
@@ -615,7 +615,7 @@ async function restaurarBackupSelecionado(){
 
 const HISTORICO_TABELAS_NOMES={
   tabelas_vendas:'Tabelas comerciais',precos_vendas:'Preços comerciais',pagamentos_vendas:'Recebimentos comerciais',
-  configuracoes:'Configurações',recibos_configuracoes:'Dados da empresa',bh_funcionarios:'Colaboradores',bh_registros:'Banco de horas',bh_atestados:'Atestados',uniformes_entregas:'Entrega de uniformes',uniformes_baixas:'Baixa de uniformes',motos:'Motos',motos_leituras:'Quilometragem e troca de óleo',
+  configuracoes:'Configurações',recibos_configuracoes:'Dados da empresa',bh_funcionarios:'Colaboradores',bh_registros:'Banco de horas',bh_atestados:'Atestados',uniformes_entregas:'Entrega de uniformes',uniformes_baixas:'Baixa de uniformes',motos:'Motos',motos_entregadores:'Entregadores das motos',motos_leituras:'Quilometragem e troca de óleo',
   lancamentos:'Contas a pagar e receber',comprovantes:'Comprovantes',fluxo_caixa_contas:'Contas do fluxo de caixa',fluxo_caixa_saldos:'Saldos do fluxo de caixa',fluxo_caixa_lancamentos:'Fluxo de caixa',
   caixa_diferencas:'Diferença de caixa',checklist_itens:'Itens do checklist',checklist_execucoes:'Checklist',compras_empresas:'Empresas de compras',compras_marcas:'Marcas',fornecedores:'Fornecedores',
   compras_produtos:'Produtos de compras',controle_estoque_mensal:'Controle de estoque',estoque_inventarios:'Inventário de estoque',contagens_estoque:'Contagens de estoque',contagens_estoque_itens:'Itens da contagem',

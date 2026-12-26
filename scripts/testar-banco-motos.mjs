@@ -41,12 +41,13 @@ await db.exec(sql); // reexecutável
 
 // Cadastro pelo dono
 await papel('authenticated', 'dono');
-const cadastrar = (quem, troca, atual, data) => um('select motos_cadastrar($1,$2,$3,$4,1000,200,$5,$6,$7) id',
-  ['loja1', quem, 'CG 160', ' ', troca, data, atual]);
+const cadastrar = (quem, troca, atual, data) => um('select motos_salvar(null,$1,$2,$3,$4,1000,200,true,$5,$6,$7) id',
+  ['loja1', quem ? [quem] : [], 'CG 160', ' ', troca, data, atual]);
 await assert.rejects(cadastrar(A, 9000, 8000, await dia(-10)), /menor que a da última troca/);
 assert.equal((await um('select count(*)::int n from motos')).n, 0);
 const moto = (await cadastrar(A, 9000, 9700, await dia(-10))).id;
-await assert.rejects(cadastrar(A, 1, 2, await dia(-1)), /unique/);
+await assert.rejects(cadastrar(A, 1, 2, await dia(-1)), /ANA já está na moto CG 160/);
+assert.equal((await um('select count(*)::int n from motos')).n, 1);
 const situacao = () => um('select situacao, falta_km, km_atual, placa from motos_situacao where id=$1', [moto]);
 assert.deepEqual(await situacao(), { situacao: 'ok', falta_km: 300, km_atual: 9700, placa: null });
 
@@ -100,16 +101,45 @@ await papel('authenticated', 'dono');
 const livre = (await cadastrar(null, 5000, 5900, await dia(-3))).id;
 await cadastrar(null, 1, 2, await dia(-3)); // pode haver mais de uma
 assert.deepEqual(await um('select entregador, situacao from motos_situacao where id=$1', [livre]), { entregador: 'Freelancer', situacao: 'proxima' });
-const loja = (m, km, quem) => um('insert into motos_leituras (moto_id,tipo,data,km,freelancer) values ($1,$2,$3,$4,$5) returning funcionario_id', [m, 'km', hoje, km, quem]);
+const loja = (m, km, quem, id = null) => um('insert into motos_leituras (moto_id,tipo,data,km,freelancer,funcionario_id) values ($1,$2,$3,$4,$5,$6) returning funcionario_id', [m, 'km', hoje, km, quem, id]);
 const hoje = await dia(0);
 assert.equal((await loja(livre, 5950, 'ZÉ')).funcionario_id, null);
 assert.equal((await loja(moto, 10060, 'ZÉ')).funcionario_id, null);
-assert.equal((await loja(moto, 10070, null)).funcionario_id, A);
+assert.equal((await loja(moto, 10070, null, A)).funcionario_id, A);
 assert.equal((await situacao()).km_atual, 10070);
 await assert.rejects(um("insert into motos_leituras (moto_id,tipo,data,km) values ($1,'troca',$2,10070)", [moto, hoje]), /motos_troca_com_foto/);
 await papel('service_role');
 assert.equal((await painel(s)).moto.km_hoje, 10000);
 assert.equal((await registrar(s, 'km', 10080)).km_hoje, 10080);
+
+// Dois entregadores na mesma moto (12x36): cada um com o próprio link e registro
+await papel('authenticated', 'dono');
+const salvar = (ids, ativa = true) => um('select motos_salvar($1,$2,$3,$4,$5,1000,200,$6)', [moto, 'loja1', ids, 'CG 160', '', ativa]);
+await db.exec(`update bh_funcionarios set cpf='555.666.777-88' where id='${B}'`);
+await salvar([A, B]);
+await db.query('insert into motos_acessos (funcionario_id) values ($1)', [B]);
+const tokenB = (await um('select token from motos_acessos where funcionario_id=$1', [B])).token;
+assert.notEqual(tokenB, token);
+await papel('service_role');
+assert.match((await criar('segredo2', CPF, tokenB)).erro, /não é o mesmo/); // CPF de um não serve no link do outro
+const sb = (await criar('segredo2', '55566677788', tokenB)).sessao;
+assert.equal((await painel(sb)).moto.id, moto);
+assert.equal((await painel(sb)).moto.km_hoje, null);
+assert.equal((await registrar(sb, 'km', 10095)).quem_km, 'BIA');
+assert.equal((await painel(s)).moto.km_hoje, 10080); // o registro da colega não troca o da ANA
+assert.deepEqual((await db.query("select f.nome, l.km from motos_leituras l join bh_funcionarios f on f.id=l.funcionario_id where l.origem='entregador' and l.tipo='km' order by km")).rows,
+  [{ nome: 'ANA', km: 10080 }, { nome: 'BIA', km: 10095 }]);
+await papel('authenticated', 'dono');
+assert.equal((await um('select entregador from motos_situacao where id=$1', [moto])).entregador, 'ANA, BIA');
+await salvar([A]);
+await papel('service_role');
+assert.equal((await painel(sb)).moto, null); // saiu da moto: não vê nem registra
+await assert.rejects(registrar(sb, 'km', 10099), /Nenhuma moto/);
+await papel('authenticated', 'dono');
+await salvar([A], false); // fora de uso libera os entregadores
+assert.equal((await um('select count(*)::int n from motos_entregadores')).n, 0);
+await salvar([A]);
+await papel('service_role');
 
 // Desligamento corta o acesso; link novo derruba o antigo
 await db.exec(`update bh_funcionarios set ativo=false where id='${A}'`);
@@ -125,11 +155,11 @@ assert.match((await entrar('segredo1')).erro, recusado);
 
 // Outros usuários e anônimos ficam de fora
 await papel('authenticated', 'intruso');
-for (const t of ['motos', 'motos_leituras', 'motos_situacao']) assert.equal((await um(`select count(*)::int n from ${t}`)).n, 0);
+for (const t of ['motos', 'motos_entregadores', 'motos_leituras', 'motos_situacao']) assert.equal((await um(`select count(*)::int n from ${t}`)).n, 0);
 assert.equal((await um('select count(token)::int n from motos_acessos')).n, 0);
 await assert.rejects(cadastrar(B, 1, 2, await dia(-1)), /row-level security/);
 await papel('anon');
-for (const t of ['motos', 'motos_leituras', 'motos_situacao', 'motos_acessos']) await assert.rejects(db.query(`select 1 from ${t}`), /permission denied/);
+for (const t of ['motos', 'motos_entregadores', 'motos_leituras', 'motos_situacao', 'motos_acessos']) await assert.rejects(db.query(`select 1 from ${t}`), /permission denied/);
 await assert.rejects(um('select motos_acesso_link($1)', [token]), /permission denied/);
 await db.exec('reset role');
 assert.equal((await um("select count(*)::int n from historico where tabela='motos_acessos'")).n, 0);

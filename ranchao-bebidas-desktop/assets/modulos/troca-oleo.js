@@ -9,6 +9,7 @@ const OL_REGISTROS = {km: 'Quilometragem', troca: 'Troca de óleo'};
 let olDados = {motos: [], entregadores: [], acessos: new Map()};
 let olSequencia = 0;
 let olMotoAtual = null;
+let olPessoaAtual = null; // entregador do link aberto
 let olRegistros = [];
 let olTimerAvisos = null;
 
@@ -62,9 +63,9 @@ async function olAbrirDoAviso(loja) {
 }
 
 function olMostrarErro(id, texto) { olEl(id).textContent = texto; olEl(id).style.display = texto ? 'block' : 'none'; }
-function olMensagem(error) {
-  if (error.code === '23505') return 'Este entregador já tem uma moto em uso. Desative a outra ou troque o entregador dela.';
-  return error.message || String(error);
+function olDataHora(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
 }
 
 /* ---------- Tela ---------- */
@@ -91,6 +92,18 @@ async function olAbrir() {
   olRender();
 }
 
+// Cada entregador da moto, com a situação do acesso e o próprio link.
+function olPessoasHtml(m) {
+  if (!m.entregadores.length) return `Freelancer<small>${m.ativa ? 'A loja lança a quilometragem' : ''}</small>`;
+  return m.entregadores.map(f => {
+    const acesso = olDados.acessos.get(f.id);
+    const estado = !f.ativo ? 'Desligado: sem acesso' : !acesso ? 'Link ainda não criado'
+      : acesso.senha_criada_em ? 'Já criou a senha' : 'Ainda não criou a senha';
+    return `<div class="ol-pessoa"><span>${escapeHtml(f.nome)}<small>${estado}</small></span>
+      ${f.ativo ? `<button type="button" class="filter-btn" onclick="olAbrirLink('${escapeHtml(f.id)}')">Link</button>` : ''}</div>`;
+  }).join('');
+}
+
 function olRender() {
   const emUso = olDados.motos.filter(m => m.ativa), quantas = s => emUso.filter(m => m.situacao === s).length;
   olEl('olTotal').textContent = emUso.length;
@@ -101,18 +114,15 @@ function olRender() {
     .sort((a, b) => (b.ativa - a.ativa) || (ordem[a.situacao] - ordem[b.situacao]) || a.entregador.localeCompare(b.entregador, 'pt-BR'));
   olEl('olVazio').style.display = lista.length ? 'none' : 'block';
   olEl('olBody').innerHTML = lista.map(m => {
-    const id = escapeHtml(m.id), acesso = olDados.acessos.get(m.funcionario_id);
-    const estadoAcesso = !m.funcionario_id ? 'A loja lança a quilometragem' : !m.entregador_ativo ? 'Desligado: sem acesso' : !acesso ? 'Link ainda não criado'
-      : acesso.senha_criada_em ? 'Já criou a senha' : 'Ainda não criou a senha';
+    const id = escapeHtml(m.id);
     return `<tr class="${m.ativa ? '' : 'ol-parada'}">
-      <td>${escapeHtml(m.entregador)}<small>${estadoAcesso}</small></td>
+      <td>${olPessoasHtml(m)}</td>
       <td>${escapeHtml(m.modelo)}<small>${escapeHtml(m.placa || 'Sem placa')}</small></td>
-      <td>${m.km_atual === null ? '—' : `${olNumero(m.km_atual)} km<small>em ${fmtData(m.data_km)}</small>`}</td>
+      <td>${m.km_atual === null ? '—' : `${olNumero(m.km_atual)} km<small>em ${fmtData(m.data_km)}${m.quem_km ? ', por ' + escapeHtml(m.quem_km) : ''}</small>`}</td>
       <td>${m.km_troca === null ? '—' : `${olNumero(m.km_troca)} km<small>em ${fmtData(m.data_troca)}</small>`}</td>
       <td>${m.proxima_troca === null ? '—' : olNumero(m.proxima_troca) + ' km'}</td>
       <td>${m.ativa ? `<span class="ol-situacao ${m.situacao}">${olTextoFalta(m)}</span>` : 'Fora de uso'}</td>
       <td style="text-align:right;">
-        ${m.ativa && m.funcionario_id && m.entregador_ativo ? `<button type="button" class="filter-btn" onclick="olAbrirLink('${id}')">Link</button>` : ''}
         ${m.ativa ? `<button type="button" class="filter-btn" onclick="olAbrirRegistro('${id}')">Registrar</button>` : ''}
         <button type="button" class="filter-btn" onclick="olAbrirHistorico('${id}')">Histórico</button>
         <button type="button" class="filter-btn" onclick="olAbrirCadastro('${id}')">Editar</button>
@@ -129,13 +139,13 @@ function olAbrirCadastro(id) {
   const m = olMotoAtual = id ? olAchar(id) : null;
   olEl('olCadTitulo').textContent = m ? 'Editar moto' : 'Cadastrar moto';
   const opcoes = olDados.entregadores.slice();
-  if (m && m.funcionario_id && !opcoes.some(f => f.id === m.funcionario_id)) opcoes.push({id: m.funcionario_id, nome: m.entregador + ' (desligado)'});
+  const marcados = m ? m.entregadores : [];
+  marcados.filter(x => !opcoes.some(f => f.id === x.id)).forEach(x => opcoes.push({id: x.id, nome: x.nome + ' (desligado)'}));
   // Quem tem cargo de entregador aparece primeiro.
   const entrega = f => /entreg|moto/i.test(f.cargo || '');
   opcoes.sort((a, b) => entrega(b) - entrega(a));
-  olEl('olCadEntregador').innerHTML = `<option value="">Selecione</option><option value="${OL_FREELANCER}">Freelancer (sem cadastro)</option>` + opcoes
-    .map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.nome)}${f.cargo ? ' — ' + escapeHtml(f.cargo) : ''}</option>`).join('');
-  olEl('olCadEntregador').value = m ? m.funcionario_id || OL_FREELANCER : '';
+  olEl('olCadEntregadores').innerHTML = opcoes.map(f => `<label><input type="checkbox" value="${escapeHtml(f.id)}" ${
+    marcados.some(x => x.id === f.id) ? 'checked' : ''}> ${escapeHtml(f.nome)}${f.cargo ? `<small>${escapeHtml(f.cargo)}</small>` : ''}</label>`).join('');
   olEl('olCadModelo').value = m ? m.modelo : '';
   olEl('olCadPlaca').value = m ? m.placa || '' : '';
   olEl('olCadIntervalo').value = m ? m.intervalo_km : 1000;
@@ -151,7 +161,6 @@ function olAbrirCadastro(id) {
 function olFechar(modal) { olEl(modal).style.display = 'none'; }
 
 function olValidarCadastro(d, nova) {
-  if (!d.funcionario_id) return 'Selecione o entregador ou Freelancer.';
   if (!d.modelo) return 'Informe o modelo da moto.';
   if (d.intervalo_km === null || d.intervalo_km < 100 || d.intervalo_km > 20000) return 'A troca deve ser entre 100 e 20.000 km.';
   if (d.avisar_km === null || d.avisar_km >= d.intervalo_km) return 'O aviso deve ser menor que o intervalo da troca.';
@@ -165,22 +174,20 @@ function olValidarCadastro(d, nova) {
 async function olSalvarCadastro() {
   const m = olMotoAtual, valor = id => olEl(id).value.trim();
   const d = {
-    funcionario_id: valor('olCadEntregador'), modelo: valor('olCadModelo'), placa: valor('olCadPlaca').toUpperCase() || null,
+    entregadores: [...olEl('olCadEntregadores').querySelectorAll('input:checked')].map(i => i.value), modelo: valor('olCadModelo'), placa: valor('olCadPlaca').toUpperCase() || null,
     intervalo_km: olLerInteiro(valor('olCadIntervalo')), avisar_km: olLerInteiro(valor('olCadAvisar')),
     km_troca: olLerInteiro(valor('olCadKmTroca')), data_troca: valor('olCadDataTroca'), km_atual: olLerInteiro(valor('olCadKmAtual'))
   };
   const falha = olValidarCadastro(d, !m);
   olMostrarErro('olCadErro', falha);
   if (falha) return;
-  const btn = olEl('olCadSalvar'), quem = d.funcionario_id === OL_FREELANCER ? null : d.funcionario_id;
+  const btn = olEl('olCadSalvar');
   btn.disabled = true;
-  const {error} = m
-    ? await sb.from('motos').update({funcionario_id: quem, modelo: d.modelo, placa: d.placa,
-      intervalo_km: d.intervalo_km, avisar_km: d.avisar_km, ativa: olEl('olCadAtiva').checked}).eq('id', m.id)
-    : await sb.rpc('motos_cadastrar', {p_loja: lojaAtual, p_funcionario: quem, p_modelo: d.modelo, p_placa: d.placa,
-      p_intervalo: d.intervalo_km, p_avisar: d.avisar_km, p_km_troca: d.km_troca, p_data_troca: d.data_troca, p_km_atual: d.km_atual});
+  const {error} = await sb.rpc('motos_salvar', {p_id: m ? m.id : null, p_loja: m ? m.loja : lojaAtual, p_entregadores: d.entregadores,
+    p_modelo: d.modelo, p_placa: d.placa, p_intervalo: d.intervalo_km, p_avisar: d.avisar_km, p_ativa: olEl('olCadAtiva').checked,
+    ...(m ? {} : {p_km_troca: d.km_troca, p_data_troca: d.data_troca, p_km_atual: d.km_atual})});
   btn.disabled = false;
-  if (error) { olMostrarErro('olCadErro', olMensagem(error)); return; }
+  if (error) { olMostrarErro('olCadErro', error.message); return; }
   olFechar('olCadModal');
   await olAtualizar();
 }
@@ -193,34 +200,33 @@ async function olAtualizar() { await olAbrir(); carregarCentralNotificacoes(); }
 const olEndereco = acesso => OL_PAGINA + (acesso.senha_criada_em ? '' : '#' + acesso.token);
 
 async function olAbrirLink(id) {
-  const m = olMotoAtual = olAchar(id);
-  if (!m) return;
-  const pessoa = olDados.entregadores.find(f => f.id === m.funcionario_id);
-  if (!pessoa || String(pessoa.cpf || '').replace(/\D/g, '').length !== 11) {
-    alert(`O entregador entra com o CPF. Preencha o CPF de ${m.entregador} em Equipe > Colaboradores e tente de novo.`);
+  const f = olPessoaAtual = olDados.entregadores.find(x => x.id === id);
+  if (!f) return;
+  if (String(f.cpf || '').replace(/\D/g, '').length !== 11) {
+    alert(`O entregador entra com o CPF. Preencha o CPF de ${f.nome} em Equipe > Colaboradores e tente de novo.`);
     return;
   }
-  if (!olDados.acessos.has(m.funcionario_id) && !await olCriarAcesso(m)) return;
+  if (!olDados.acessos.has(f.id) && !await olCriarAcesso(f)) return;
   olRenderLink();
   olEl('olLinkModal').style.display = 'flex';
 }
 
-async function olCriarAcesso(m) {
-  const {data, error} = await sb.from('motos_acessos').insert({funcionario_id: m.funcionario_id})
+async function olCriarAcesso(f) {
+  const {data, error} = await sb.from('motos_acessos').insert({funcionario_id: f.id})
     .select('funcionario_id,token,senha_criada_em').single();
   if (error) { alert('Não foi possível criar o link: ' + error.message); return false; }
-  olDados.acessos.set(m.funcionario_id, data);
+  olDados.acessos.set(f.id, data);
   olRender();
   return true;
 }
 
 function olRenderLink() {
-  const acesso = olDados.acessos.get(olMotoAtual.funcionario_id);
-  olEl('olLinkNome').textContent = olMotoAtual.entregador;
+  const acesso = olDados.acessos.get(olPessoaAtual.id);
+  olEl('olLinkNome').textContent = olPessoaAtual.nome;
   olEl('olLinkEndereco').value = olEndereco(acesso);
   olEl('olLinkEstado').textContent = acesso.senha_criada_em
     ? 'A senha já foi criada. Agora é só entrar com CPF e senha neste endereço.'
-    : 'Este link é pessoal: com ele, o entregador confirma o CPF e cria a senha. Depois, entra com CPF e senha.';
+    : 'Este link é só deste entregador: com ele, confirma o CPF e cria a senha. Depois, entra com CPF e senha.';
   olEl('olLinkCopiar').textContent = 'Copiar link';
 }
 
@@ -232,19 +238,19 @@ async function olCopiarLink() {
 }
 
 function olEnviarWhatsapp() {
-  const criou = olDados.acessos.get(olMotoAtual.funcionario_id).senha_criada_em;
+  const criou = olDados.acessos.get(olPessoaAtual.id).senha_criada_em;
   const texto = `Olá! Informe aqui a quilometragem da moto e a troca de óleo: ${olEl('olLinkEndereco').value}\n`
     + (criou ? 'Entre com o seu CPF e a sua senha.' : 'No primeiro acesso, confirme o seu CPF e crie a sua senha. Não repasse este link.');
   window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
 }
 
 async function olNovoLink() {
-  const m = olMotoAtual;
-  if (!confirm(`Criar um novo link para ${m.entregador}? O link e a senha atuais param de funcionar.`)) return;
-  const {error} = await sb.from('motos_acessos').delete().eq('funcionario_id', m.funcionario_id);
+  const f = olPessoaAtual;
+  if (!confirm(`Criar um novo link para ${f.nome}? O link e a senha atuais param de funcionar.`)) return;
+  const {error} = await sb.from('motos_acessos').delete().eq('funcionario_id', f.id);
   if (error) { alert('Não foi possível trocar o link: ' + error.message); return; }
-  olDados.acessos.delete(m.funcionario_id);
-  if (await olCriarAcesso(m)) olRenderLink(); else { olFechar('olLinkModal'); olRender(); }
+  olDados.acessos.delete(f.id);
+  if (await olCriarAcesso(f)) olRenderLink(); else { olFechar('olLinkModal'); olRender(); }
 }
 
 /* ---------- Registro feito pela loja ---------- */
@@ -254,7 +260,7 @@ function olAbrirRegistro(id) {
   if (!m) return;
   olEl('olRegNome').textContent = `${m.entregador} · ${olMoto(m)}`;
   olEl('olRegTipo').value = 'km';
-  olEl('olRegQuem').innerHTML = (m.funcionario_id ? `<option value="">${escapeHtml(m.entregador)}</option>` : '')
+  olEl('olRegQuem').innerHTML = m.entregadores.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.nome)}</option>`).join('')
     + `<option value="${OL_FREELANCER}">Freelancer</option>`;
   olEl('olRegFreelancer').value = '';
   olEl('olRegFoto').value = '';
@@ -287,12 +293,13 @@ async function olSalvarRegistro() {
   if (falha) return;
   const btn = olEl('olRegSalvar');
   btn.disabled = true;
-  const freelancer = olEl('olRegQuem').value === OL_FREELANCER ? olEl('olRegFreelancer').value.trim() || 'Freelancer' : null;
+  const quem = olEl('olRegQuem').value;
+  const pessoa = quem === OL_FREELANCER ? {freelancer: olEl('olRegFreelancer').value.trim() || 'Freelancer'} : {funcionario_id: quem};
   const arquivo = tipo === 'troca' ? olEl('olRegFoto').files[0] : null;
   let foto = null;
   try {
     if (arquivo) foto = await olEnviarFoto(m, data, arquivo);
-    const {error} = await sb.from('motos_leituras').insert({moto_id: m.id, freelancer, tipo, data, km, foto_caminho: foto});
+    const {error} = await sb.from('motos_leituras').insert({moto_id: m.id, ...pessoa, tipo, data, km, foto_caminho: foto});
     if (error) throw error;
   } catch (e) {
     if (foto) await sb.storage.from('motos-painel').remove([foto]);
@@ -315,6 +322,7 @@ async function olAbrirHistorico(id) {
 }
 
 function olQuemRodou(r) {
+  if (r.origem === 'cadastro') return 'Cadastro da moto';
   const nome = r.freelancer ? (r.freelancer === 'Freelancer' ? r.freelancer : 'Freelancer: ' + r.freelancer)
     : (r.bh_funcionarios || {}).nome || 'Freelancer';
   return r.origem === 'entregador' ? nome : nome + ' (lançado pela loja)';
@@ -330,7 +338,7 @@ async function olCarregarHistorico() {
   olEl('olHistLista').innerHTML = data.map(r => {
     const id = escapeHtml(r.id), quem = olQuemRodou(r);
     return `<div class="ol-registro"><div><strong>${r.tipo === 'troca' ? '🛢️ ' : ''}${OL_REGISTROS[r.tipo]}: ${olNumero(r.km)} km</strong>
-      <small>${fmtData(r.data)} · ${escapeHtml(quem)}</small></div><div>
+      <small>${fmtData(r.data)} · ${escapeHtml(quem)}<br>Registrado em ${olDataHora(r.criado_em)}</small></div><div>
       ${r.foto_caminho ? `<button type="button" class="filter-btn" onclick="olVerFoto('${id}')">Ver foto</button>` : ''}
       <button type="button" class="iconbtn del" title="Excluir registro" aria-label="Excluir registro" onclick="olExcluirRegistro('${id}')">✕</button></div></div>`;
   }).join('') || 'Nenhum registro.';
